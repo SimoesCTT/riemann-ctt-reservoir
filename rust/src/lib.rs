@@ -420,6 +420,8 @@ impl RidgeReadout {
         self.y_mean+x.iter().enumerate().map(|(j,&v)|((v-self.mean[j])/self.scale[j])*self.w[j]).sum::<f64>()
     }
     pub fn predict(&self,x:&[Vec<f64>])->Vec<f64>{ x.iter().map(|r|self.predict_one(r)).collect() }
+    /// (mean, scale, y_mean, w) for converting to raw linear weights.
+    pub fn weights(&self) -> (&[f64], &[f64], f64, &[f64]) { (&self.mean, &self.scale, self.y_mean, &self.w) }
 }
 
 // ---------- v0.2.0 additions: tasks, ESN baseline, audio front-end, classifier ----------
@@ -644,4 +646,360 @@ pub fn pool(feats: &[Vec<f64>]) -> Vec<f64> {
     let std: Vec<f64> = (0..d).map(|j|
         (feats.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / n).sqrt()).collect();
     let mut out = mean; out.extend(std); out.extend(feats.last().unwrap().iter().cloned()); out
+}
+
+// ---------- v0.3.0: phase-coefficient front-end (recorder PDF) ----------
+
+/// CTT constant alpha_RH = ln(phi)/(2*pi) from the Analog-CTT recorder paper.
+pub const ALPHA_RH: f64 = 0.07658724063250828; // ln(phi)/(2pi); PDF prints 0.0765872011 (off by 4e-8)
+
+/// Frequencies scaled from zeta zeros as in recorder PDF eq. (2):
+/// f_n = f_min * (f_max/f_min)^(gamma_n/gamma_N). Controls: Log (same
+/// count/range), Shuffled (same gamma set, permuted assignment).
+pub fn phase_coeff_freqs(kind: FreqKind, n: usize, seed: u64, f_min: f64, f_max: f64) -> Vec<f64> {
+    match kind {
+        FreqKind::Log => (0..n).map(|i| if n == 1 { f_min }
+            else { f_min * (f_max / f_min).powf(i as f64 / (n - 1) as f64) }).collect(),
+        _ => {
+            let mut g: Vec<f64> = GAMMA_ZEROS[..n].to_vec();
+            if kind == FreqKind::Shuffled { Rng::new(seed + 777).shuffle(&mut g); }
+            let gmax = GAMMA_ZEROS[n - 1];
+            g.iter().map(|x| f_min * (f_max / f_min).powf(x / gmax)).collect()
+        }
+    }
+}
+
+/// Temporal-wedge survival weight, recorder PDF eq. (4), tau = 11 ns.
+/// At audio frequencies alpha_RH*omega*tau ~ 1e-4, so this is ~1
+/// everywhere in band: a no-op for audio, kept for fidelity, not effect.
+pub fn temporal_wedge_weight(freq_hz: f64) -> f64 {
+    let omega = 2.0 * PI * freq_hz;
+    if (ALPHA_RH * omega * 11e-9).cos() > ALPHA_RH / (2.0 * PI) { 1.0 } else { 0.0 }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PhaseFeat { Full, AmpOnly, PhaseOnly }
+
+/// Phase-coefficient frames: Hann-windowed projection (Goertzel) onto
+/// `freqs`, soft sigmoid noise gate (PDF eq. 10, kappa=10, floor =
+/// ALPHA_RH * per-frame median amplitude), then per band:
+/// Full = [gated log-amp (per-utterance mean-normalised), cos dphi, sin dphi]
+/// where dphi = phase-advance deviation from expected advance at f_n
+/// (baseband derotation; absolute phase rotates too fast to learn from).
+/// AmpOnly drops phase (magnitude control), PhaseOnly drops amplitude.
+pub fn phase_coeff_frames(wave: &[f64], sample_rate: f64, freqs: &[f64],
+                          win: usize, hop: usize, feat: PhaseFeat) -> Vec<Vec<f64>> {
+    let coeffs = phase_coeffs_raw(wave, sample_rate, freqs, win, hop);
+    let nb = freqs.len();
+    // gated log amplitudes
+    let mut logamp: Vec<Vec<f64>> = coeffs.iter().map(|frame| {
+        let mut amps: Vec<f64> = frame.iter().map(|v| v.abs()).collect();
+        let mut sorted = amps.clone();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let floor = ALPHA_RH * sorted[sorted.len() / 2];
+        for a in amps.iter_mut() {
+            let gate = 1.0 / (1.0 + (-10.0 * (*a - floor) / floor.max(1e-12)).exp());
+            *a *= gate;
+        }
+        amps.iter().map(|a| (a + 1e-9).ln()).collect()
+    }).collect();
+    if !logamp.is_empty() {
+        for j in 0..nb {
+            let m = logamp.iter().map(|r| r[j]).sum::<f64>() / logamp.len() as f64;
+            for r in logamp.iter_mut() { r[j] -= m; }
+        }
+    }
+    coeffs.iter().enumerate().map(|(t, frame)| {
+        let mut row = Vec::new();
+        if feat != PhaseFeat::PhaseOnly { row.extend_from_slice(&logamp[t]); }
+        if feat != PhaseFeat::AmpOnly {
+            for j in 0..nb {
+                let dphi = if t == 0 { 0.0 } else {
+                    let expected = 2.0 * PI * freqs[j] * hop as f64 / sample_rate;
+                    let d = (frame[j] * coeffs[t - 1][j].conj()).im
+                        .atan2((frame[j] * coeffs[t - 1][j].conj()).re) - expected;
+                    (d + PI).rem_euclid(2.0 * PI) - PI
+                };
+                row.push(dphi.cos()); row.push(dphi.sin());
+            }
+        }
+        row
+    }).collect()
+}
+
+/// Raw complex phase coefficients X_n(tau), PDF eq. (7): Hann STFT
+/// evaluated exactly at the scaled-zero frequencies (Goertzel).
+pub fn phase_coeffs_raw(wave: &[f64], sample_rate: f64, freqs: &[f64],
+                        win: usize, hop: usize) -> Vec<Vec<C64>> {
+    let hann: Vec<f64> = (0..win).map(|t|
+        0.5 - 0.5 * (2.0 * PI * t as f64 / (win - 1) as f64).cos()).collect();
+    let mut frames = Vec::new();
+    let mut start = 0;
+    while start + win <= wave.len() {
+        frames.push(freqs.iter().map(|&f| {
+            let mut s = C64::default();
+            for t in 0..win {
+                s += C64::exp_i(-2.0 * PI * f * t as f64 / sample_rate)
+                    * (wave[start + t] * hann[t]);
+            }
+            s * (2.0 / win as f64)
+        }).collect());
+        start += hop;
+    }
+    frames
+}
+
+/// Reconstruction from phase coefficients (PDF eq. 12 adapted):
+/// overlap-add of Hann-windowed sinusoids at freqs with stored
+/// amplitude/phase, normalised by window overlap sum.
+pub fn phase_coeff_reconstruct(coeffs: &[Vec<C64>], freqs: &[f64], sample_rate: f64,
+                               win: usize, hop: usize, out_len: usize) -> Vec<f64> {
+    let hann: Vec<f64> = (0..win).map(|t|
+        0.5 - 0.5 * (2.0 * PI * t as f64 / (win - 1) as f64).cos()).collect();
+    let mut out = vec![0.0; out_len];
+    let mut wsum = vec![0.0; out_len];
+    for (fi, frame) in coeffs.iter().enumerate() {
+        let start = fi * hop;
+        for t in 0..win {
+            if start + t >= out_len { break; }
+            let mut s = 0.0;
+            for (j, &f) in freqs.iter().enumerate() {
+                // coeff phase is referenced to frame start (Goertzel above)
+                s += (frame[j] * C64::exp_i(2.0 * PI * f * t as f64 / sample_rate)).re;
+            }
+            out[start + t] += hann[t] * s;
+            wsum[start + t] += hann[t];
+        }
+    }
+    for i in 0..out_len { if wsum[i] > 1e-9 { out[i] /= wsum[i]; } }
+    out
+}
+
+// ---------- v0.3.0: trainable phase network (backprop through oscillators) ----------
+
+/// Trainable version of the oscillator bank: complex input coupling,
+/// per-oscillator pole radius and frequency, and readout over
+/// [Re z, Im z, |z|^2, Re(z_i conj z_{i+stride})] all train by Adam
+/// with exact BPTT gradients (gradient-checked in tests). Initialised
+/// from a frequency bank (gamma/log/shuffled) so init effect is testable.
+/// No saturating denominator: radius is parameterised < 0.999, stable.
+pub struct TrainablePhaseNet {
+    pub n_osc: usize, stride: usize,
+    log_radius: Vec<f64>, freq: Vec<f64>, w_in: Vec<C64>,
+    readout: Vec<f64>, bias: f64, // readout len 4*n_osc-? : re,im,pow,coh(n)
+    pub init_freq: Vec<f64>,
+}
+impl TrainablePhaseNet {
+    pub fn new(kind: FreqKind, n_osc: usize, seed: u64) -> Self {
+        let cfg = Config::default();
+        let freq = frequencies(kind, n_osc, seed, cfg.f_lo, cfg.f_hi);
+        let mut rng = Rng::new(seed);
+        let log_radius = freq.iter().map(|&f| {
+            let r = (-PI * f / 5.0).exp().min(0.999);
+            (r / (1.0 - r)).ln() // logit
+        }).collect();
+        let w_in = (0..n_osc).map(|i| {
+            C64::exp_i(i as f64 * 2.399963) * rng.normal()
+        }).collect();
+        Self { n_osc, stride: 25 % n_osc.max(1), log_radius,
+               init_freq: freq.clone(), freq, w_in,
+               readout: vec![0.0; 4 * n_osc + 2], bias: 0.0 }
+    }
+    fn radius(&self, i: usize) -> f64 { 0.999 / (1.0 + (-self.log_radius[i]).exp()) }
+    fn pole(&self, i: usize) -> C64 { C64::exp_i(2.0 * PI * self.freq[i]) * self.radius(i) }
+    fn features(&self, z: &[C64], u: f64) -> Vec<f64> {
+        let n = self.n_osc; let mut f = Vec::with_capacity(4 * n + 2);
+        f.push(u); f.push(u * u);
+        f.extend(z.iter().map(|v| v.re));
+        f.extend(z.iter().map(|v| v.im));
+        f.extend(z.iter().map(|v| v.re * v.re + v.im * v.im));
+        for i in 0..n { let j = (i + self.stride) % n; f.push((z[i] * z[j].conj()).re); }
+        f
+    }
+    /// Forward over scalar input series; returns predictions.
+    pub fn predict_series(&self, u: &[f64]) -> Vec<f64> {
+        let mut z = vec![C64::default(); self.n_osc];
+        u.iter().map(|&x| {
+            for i in 0..self.n_osc { z[i] = self.pole(i) * z[i] + self.w_in[i] * x; }
+            let f = self.features(&z, x);
+            self.bias + f.iter().zip(&self.readout).map(|(a, b)| a * b).sum::<f64>()
+        }).collect()
+    }
+    pub fn frequencies_now(&self) -> &[f64] { &self.freq }
+    /// Per-step readout features over a scalar series (for ridge init).
+    pub fn features_series(&self, u: &[f64]) -> Vec<Vec<f64>> {
+        let mut z = vec![C64::default(); self.n_osc];
+        u.iter().map(|&x| {
+            for i in 0..self.n_osc { z[i] = self.pole(i) * z[i] + self.w_in[i] * x; }
+            self.features(&z, x)
+        }).collect()
+    }
+    /// Initialise readout from a ridge fit on current frozen features,
+    /// then train() fine-tunes everything jointly.
+    pub fn ridge_init_readout(&mut self, u: &[f64], y: &[f64], washout: usize) {
+        let feats = self.features_series(u);
+        let ridge = RidgeReadout::fit(&feats[washout..], &y[washout..]);
+        let (mean, scale, ym, w) = ridge.weights();
+        self.bias = ym - w.iter().zip(mean).zip(scale).map(|((wj, mj), sj)| wj * mj / sj).sum::<f64>();
+        self.readout = w.iter().zip(scale).map(|(wj, sj)| wj / sj).collect();
+    }
+
+    // Parameter vector packing for Adam / gradient check.
+    pub fn params(&self) -> Vec<f64> {
+        let mut p = Vec::new();
+        p.extend(&self.log_radius); p.extend(&self.freq);
+        for w in &self.w_in { p.push(w.re); p.push(w.im); }
+        p.extend(&self.readout); p.push(self.bias); p
+    }
+    pub fn set_params(&mut self, p: &[f64]) {
+        let n = self.n_osc;
+        self.log_radius = p[0..n].to_vec();
+        self.freq = p[n..2 * n].to_vec();
+        for i in 0..n { self.w_in[i] = C64::new(p[2 * n + 2 * i], p[2 * n + 2 * i + 1]); }
+        self.readout = p[4 * n..8 * n + 2].to_vec();
+        self.bias = p[8 * n + 2];
+    }
+    /// MSE loss (after washout) and exact gradient wrt packed params.
+    pub fn loss_and_grad(&self, u: &[f64], y: &[f64], washout: usize) -> (f64, Vec<f64>) {
+        let n = self.n_osc; let t_len = u.len();
+        // forward, store z
+        let mut zs: Vec<Vec<C64>> = Vec::with_capacity(t_len);
+        let mut z = vec![C64::default(); n];
+        let mut preds = Vec::with_capacity(t_len);
+        for &x in u {
+            for i in 0..n { z[i] = self.pole(i) * z[i] + self.w_in[i] * x; }
+            zs.push(z.clone());
+            let f = self.features(&z, x);
+            preds.push(self.bias + f.iter().zip(&self.readout).map(|(a, b)| a * b).sum::<f64>());
+        }
+        let m = (t_len - washout) as f64;
+        let loss = (washout..t_len).map(|t| (preds[t] - y[t]).powi(2)).sum::<f64>() / m;
+        // gradients
+        let mut g_readout = vec![0.0; 4 * n + 2];
+        let mut g_bias = 0.0;
+        let mut dz_next = vec![C64::default(); n]; // dL/dz_t from future (complex, Wirtinger-style pair)
+        let mut g_logr = vec![0.0; n];
+        let mut g_freq = vec![0.0; n];
+        let mut g_win = vec![C64::default(); n];
+        for t in (0..t_len).rev() {
+            let z = &zs[t];
+            // dL/dz from readout at t
+            let mut dz = dz_next.clone();
+            if t >= washout {
+                let d = 2.0 * (preds[t] - y[t]) / m;
+                g_bias += d;
+                let f = self.features(z, u[t]);
+                for k in 0..4 * n + 2 { g_readout[k] += d * f[k]; }
+                for i in 0..n {
+                    // re, im, pow terms
+                    dz[i].re += d * (self.readout[2 + i] + 2.0 * z[i].re * self.readout[2 + 2 * n + i]);
+                    dz[i].im += d * (self.readout[2 + n + i] + 2.0 * z[i].im * self.readout[2 + 2 * n + i]);
+                    // coherence: term i: Re(z_i conj(z_j)); term i' where j'=i
+                    let j = (i + self.stride) % n;
+                    dz[i].re += d * self.readout[2 + 3 * n + i] * z[j].re;
+                    dz[i].im += d * self.readout[2 + 3 * n + i] * z[j].im;
+                    let ip = (i + n - self.stride) % n;
+                    dz[i].re += d * self.readout[2 + 3 * n + ip] * z[ip].re;
+                    dz[i].im += d * self.readout[2 + 3 * n + ip] * z[ip].im;
+                }
+            }
+            // backprop z_t = pole*z_{t-1} + w*u_t
+            let z_prev: Vec<C64> = if t == 0 { vec![C64::default(); n] } else { zs[t - 1].clone() };
+            dz_next = vec![C64::default(); n];
+            for i in 0..n {
+                let pole = self.pole(i);
+                // dL/dpole (complex): dz * conj(z_prev) componentwise via real calculus:
+                // z = pole*zp; dL/dpole_re = dz.re*zp.re + dz.im*zp.im? derive:
+                // z.re = pr*zp.re - pi*zp.im; z.im = pr*zp.im + pi*zp.re
+                // dL/dpr = dz.re*zp.re + dz.im*zp.im
+                // dL/dpi = -dz.re*zp.im + dz.im*zp.re
+                let dpr = dz[i].re * z_prev[i].re + dz[i].im * z_prev[i].im;
+                let dpi = -dz[i].re * z_prev[i].im + dz[i].im * z_prev[i].re;
+                // pole = r*(cos,sin), theta=2pi f
+                let (r, th) = (self.radius(i), 2.0 * PI * self.freq[i]);
+                let dr = dpr * th.cos() + dpi * th.sin();
+                let dth = -dpr * r * th.sin() + dpi * r * th.cos();
+                // r = 0.999*sigmoid(logr)
+                let sig = 1.0 / (1.0 + (-self.log_radius[i]).exp());
+                g_logr[i] += dr * 0.999 * sig * (1.0 - sig);
+                g_freq[i] += dth * 2.0 * PI;
+                // w_in: z += w*u (u real)
+                g_win[i].re += dz[i].re * u[t];
+                g_win[i].im += dz[i].im * u[t];
+                // dz_prev = conj(pole) * dz (real-calculus adjoint)
+                dz_next[i] = C64::new(pole.re * dz[i].re + pole.im * dz[i].im,
+                                      -pole.im * dz[i].re + pole.re * dz[i].im);
+            }
+        }
+        let mut g = Vec::new();
+        g.extend(&g_logr); g.extend(&g_freq);
+        for w in &g_win { g.push(w.re); g.push(w.im); }
+        g.extend(&g_readout); g.push(g_bias);
+        (loss, g)
+    }
+    /// Adam training on (u,y); returns final train MSE.
+    pub fn train(&mut self, u: &[f64], y: &[f64], washout: usize, epochs: usize, lr: f64) -> f64 {
+        let mut p = self.params();
+        let (mut mt, mut vt) = (vec![0.0; p.len()], vec![0.0; p.len()]);
+        // per-group lr scale: freq moves slowly (phase wraps), readout fast
+        let n = self.n_osc;
+        let scale: Vec<f64> = (0..p.len()).map(|k|
+            if k < n { 0.1 } else if k < 2 * n { 0.005 } else { 0.05 }).collect();
+        let mut loss = f64::NAN;
+        for epoch in 1..=epochs {
+            self.set_params(&p);
+            let (l, mut g) = self.loss_and_grad(u, y, washout);
+            loss = l;
+            // global-norm gradient clipping (BPTT stability, v0.3.0)
+            let gn = g.iter().map(|v| v * v).sum::<f64>().sqrt();
+            if gn > 1.0 { for v in g.iter_mut() { *v /= gn; } }
+            for k in 0..p.len() {
+                mt[k] = 0.9 * mt[k] + 0.1 * g[k];
+                vt[k] = 0.999 * vt[k] + 0.001 * g[k] * g[k];
+                let mh = mt[k] / (1.0 - 0.9f64.powi(epoch as i32));
+                let vh = vt[k] / (1.0 - 0.999f64.powi(epoch as i32));
+                p[k] -= lr * scale[k] * mh / (vh.sqrt() + 1e-8);
+            }
+        }
+        self.set_params(&p);
+        loss
+    }
+    /// Adam with validation early stopping: gradient on u[..len-val],
+    /// restore params with best MSE on the validation tail. Prevents
+    /// BPTT divergence on some tasks/seeds (observed Mackey-Glass v5).
+    pub fn train_early_stop(&mut self, u: &[f64], y: &[f64], washout: usize,
+                            val_len: usize, epochs: usize, lr: f64) -> usize {
+        let split = u.len() - val_len;
+        let eval = |net: &Self| -> f64 {
+            let pred = net.predict_series(u);
+            pred[split..].iter().zip(&y[split..]).map(|(p, t)| (p - t).powi(2)).sum::<f64>()
+                / val_len as f64
+        };
+        let mut best = (eval(self), self.params(), 0usize);
+        let mut p = self.params();
+        let (mut mt, mut vt) = (vec![0.0; p.len()], vec![0.0; p.len()]);
+        let n = self.n_osc;
+        let scale: Vec<f64> = (0..p.len()).map(|k|
+            if k < n { 0.1 } else if k < 2 * n { 0.005 } else { 0.05 }).collect();
+        for epoch in 1..=epochs {
+            self.set_params(&p);
+            let (_, mut g) = self.loss_and_grad(&u[..split], &y[..split], washout);
+            let gn = g.iter().map(|v| v * v).sum::<f64>().sqrt();
+            if gn > 1.0 { for v in g.iter_mut() { *v /= gn; } }
+            for k in 0..p.len() {
+                mt[k] = 0.9 * mt[k] + 0.1 * g[k];
+                vt[k] = 0.999 * vt[k] + 0.001 * g[k] * g[k];
+                let mh = mt[k] / (1.0 - 0.9f64.powi(epoch as i32));
+                let vh = vt[k] / (1.0 - 0.999f64.powi(epoch as i32));
+                p[k] -= lr * scale[k] * mh / (vh.sqrt() + 1e-8);
+            }
+            if epoch % 5 == 0 {
+                self.set_params(&p);
+                let v = eval(self);
+                if v < best.0 { best = (v, p.clone(), epoch); }
+            }
+        }
+        self.set_params(&best.1);
+        best.2
+    }
 }

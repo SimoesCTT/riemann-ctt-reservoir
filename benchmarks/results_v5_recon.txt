@@ -1,0 +1,9 @@
+RECON multitone gamma corr=0.8657 snr_db=3.97
+RECON multitone log corr=0.8697 snr_db=4.03
+RECON multitone shuffled corr=0.8657 snr_db=3.97
+RECON chirp gamma corr=0.7169 snr_db=1.68
+RECON chirp log corr=0.6406 snr_db=1.21
+RECON chirp shuffled corr=0.7169 snr_db=1.68
+RECON formant gamma corr=0.9155 snr_db=5.69
+RECON formant log corr=0.8653 snr_db=5.32
+RECON formant shuffled corr=0.9155 snr_db=5.69

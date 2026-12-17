@@ -3,7 +3,7 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.2.0 2026-12-18 (coh_stride=25 default, tasks/ESN/audio/classifier in Rust crate, 7 tests). Rust crate in `rust/` (std-only,
+**Status: v0.3.0 2026-12-18 (phase-coefficient front-end + reconstruction, experimental trainable net that measured worse than frozen, scaling map; 9 tests). See RESULTS_V5.md — frozen reservoir remains default. Rust crate in `rust/` (std-only,
 `cargo test`), Python reference in `src/`. Licence: `LICENSE`
 (source-available, see below).**
 

@@ -129,3 +129,71 @@ fn v4_tasks_esn_audio_classifier() {
     assert!(acc > 0.95, "acc {acc}");
     assert_eq!(pool(&vec![vec![1.0,2.0],vec![3.0,4.0]]).len(), 6);
 }
+
+#[test]
+fn v5_trainable_gradient_check() {
+    let mut net = TrainablePhaseNet::new(FreqKind::Gamma, 8, 3);
+    // non-zero readout so all gradient paths are live
+    let mut p = net.params();
+    let mut rng = Rng::new(9);
+    for v in p.iter_mut() { *v += rng.normal() * 0.05; }
+    net.set_params(&p);
+    let u: Vec<f64> = (0..120).map(|_| rng.uniform() * 0.5).collect();
+    let y: Vec<f64> = (0..120).map(|t| (t as f64 * 0.1).sin() * 0.3).collect();
+    let (_, g) = net.loss_and_grad(&u, &y, 20);
+    for k in [0usize, 3, 8, 11, 16, 20, 32, 40, 55, 64] {
+        let eps = 1e-6;
+        let mut pp = p.clone(); pp[k] += eps; net.set_params(&pp);
+        let (lp, _) = net.loss_and_grad(&u, &y, 20);
+        let mut pm = p.clone(); pm[k] -= eps; net.set_params(&pm);
+        let (lm, _) = net.loss_and_grad(&u, &y, 20);
+        let fd = (lp - lm) / (2.0 * eps);
+        assert!((fd - g[k]).abs() < 1e-4 + 1e-3 * fd.abs(),
+                "param {k}: analytic {} vs finite-diff {fd}", g[k]);
+    }
+    net.set_params(&p);
+    // training reduces loss on NARMA
+    let (uu, yy) = narma10(111, 2700);
+    let us: Vec<f64> = uu.iter().map(|r| r[0]).collect();
+    let mut net = TrainablePhaseNet::new(FreqKind::Gamma, 48, 111);
+    let before = net.loss_and_grad(&us[..2500], &yy[..2500], 200).0;
+    net.train(&us[..2500], &yy[..2500], 200, 30, 0.01);
+    let after = net.loss_and_grad(&us[..2500], &yy[..2500], 200).0;
+    assert!(after < before * 0.5, "train loss {before} -> {after}");
+}
+
+#[test]
+fn v5_phase_coeff_frontend() {
+    assert!((ALPHA_RH - (1.618033988749895f64.ln() / (2.0 * std::f64::consts::PI))).abs() < 1e-12);
+    // wedge is a no-op across audio band (honest check)
+    for f in [30.0, 440.0, 4000.0, 20000.0] { assert_eq!(temporal_wedge_weight(f), 1.0); }
+    let freqs = phase_coeff_freqs(FreqKind::Gamma, 24, 0, 30.0, 20000.0);
+    assert_eq!(freqs.len(), 24);
+    assert!(freqs.windows(2).all(|w| w[1] > w[0]));
+    assert!((freqs[23] - 20000.0).abs() < 1e-6);
+    let logf = phase_coeff_freqs(FreqKind::Log, 24, 0, 30.0, 20000.0);
+    assert!((logf[0] - 30.0).abs() < 1e-9 && (logf[23] - 20000.0).abs() < 1e-6);
+    // multi-tone reconstruction correlation is high but not magic
+    let sr = 8000.0;
+    let wave: Vec<f64> = (0..8000).map(|t| {
+        let t = t as f64 / sr;
+        (2.0*std::f64::consts::PI*220.0*t).sin() * 0.5
+        + (2.0*std::f64::consts::PI*880.0*t + 1.0).sin() * 0.3
+        + (2.0*std::f64::consts::PI*1760.0*t + 2.0).sin() * 0.2
+    }).collect();
+    let f24 = phase_coeff_freqs(FreqKind::Gamma, 24, 0, 50.0, 3800.0);
+    let coeffs = phase_coeffs_raw(&wave, sr, &f24, 256, 64);
+    let rec = phase_coeff_reconstruct(&coeffs, &f24, sr, 256, 64, wave.len());
+    let (a, b) = (&wave[1000..7000], &rec[1000..7000]);
+    let (ma, mb) = (a.iter().sum::<f64>()/a.len() as f64, b.iter().sum::<f64>()/b.len() as f64);
+    let cov: f64 = a.iter().zip(b).map(|(x,y)| (x-ma)*(y-mb)).sum();
+    let corr = cov / (a.iter().map(|x|(x-ma).powi(2)).sum::<f64>()
+                      * b.iter().map(|y|(y-mb).powi(2)).sum::<f64>()).sqrt();
+    assert!(corr > 0.7, "recon corr {corr}");
+    // feature shapes / ablations
+    let full = phase_coeff_frames(&wave, sr, &f24, 256, 128, PhaseFeat::Full);
+    let amp = phase_coeff_frames(&wave, sr, &f24, 256, 128, PhaseFeat::AmpOnly);
+    let ph = phase_coeff_frames(&wave, sr, &f24, 256, 128, PhaseFeat::PhaseOnly);
+    assert_eq!(full[0].len(), 72); assert_eq!(amp[0].len(), 24); assert_eq!(ph[0].len(), 48);
+    assert!(full.iter().all(|r| r.iter().all(|v| v.is_finite())));
+}
