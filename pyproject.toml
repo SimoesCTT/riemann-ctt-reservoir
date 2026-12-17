@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "riemann-ctt-reservoir"
+version = "0.1.0"
+description = "Reservoir computer: zeta-zero resonator bank + spectral fluid field"
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+# Licence intentionally not declared: LICENSE-DRAFT.md is unapproved.
