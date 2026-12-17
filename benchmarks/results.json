@@ -1,0 +1,111 @@
+{
+  "gamma": {
+    "narma10_nrmse": [
+      0.3808,
+      0.37,
+      0.2787
+    ],
+    "narma10_mean": 0.3432,
+    "mackey_glass10_nrmse": [
+      0.0297,
+      0.0339,
+      0.0349
+    ],
+    "mackey_glass10_mean": 0.0328,
+    "synth_digits_acc": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "synth_digits_mean": 1.0
+  },
+  "log": {
+    "narma10_nrmse": [
+      0.3824,
+      0.3221,
+      0.2702
+    ],
+    "narma10_mean": 0.3249,
+    "mackey_glass10_nrmse": [
+      0.0334,
+      0.0287,
+      0.0292
+    ],
+    "mackey_glass10_mean": 0.0304,
+    "synth_digits_acc": [
+      1.0,
+      0.9867,
+      0.9933
+    ],
+    "synth_digits_mean": 0.9933
+  },
+  "random": {
+    "narma10_nrmse": [
+      0.4145,
+      0.3512,
+      0.2546
+    ],
+    "narma10_mean": 0.3401,
+    "mackey_glass10_nrmse": [
+      0.0321,
+      0.0398,
+      0.0356
+    ],
+    "mackey_glass10_mean": 0.0358,
+    "synth_digits_acc": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "synth_digits_mean": 1.0
+  },
+  "shuffled": {
+    "narma10_nrmse": [
+      0.4017,
+      0.3427,
+      0.2687
+    ],
+    "narma10_mean": 0.3377,
+    "mackey_glass10_nrmse": [
+      0.0302,
+      0.0391,
+      0.0285
+    ],
+    "mackey_glass10_mean": 0.0326,
+    "synth_digits_acc": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "synth_digits_mean": 1.0
+  },
+  "esn": {
+    "narma10_nrmse": [
+      0.4004,
+      0.4293,
+      0.3778
+    ],
+    "narma10_mean": 0.4025,
+    "mackey_glass10_nrmse": [
+      0.0574,
+      0.0673,
+      0.0551
+    ],
+    "mackey_glass10_mean": 0.0599,
+    "synth_digits_acc": [
+      0.98,
+      0.9933,
+      1.0
+    ],
+    "synth_digits_mean": 0.9911
+  },
+  "_meta": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "seconds": 773.4,
+    "note": "synthetic digits are synthetic, not speech"
+  }
+}
