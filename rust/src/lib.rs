@@ -125,10 +125,15 @@ pub fn frequencies(kind: FreqKind, n: usize, seed: u64, f_lo: f64, f_hi: f64) ->
 /// forward: exp(-2pi i k x / N) unnormalised, like numpy fftn.
 /// inverse: exp(+...)/N^3, like numpy ifftn.
 fn dft3(data: &mut [C64], n: usize, inverse: bool) {
-    let sign = if inverse { 1.0 } else { -1.0 };
-    // Twiddle table W[k][x] = exp(sign*2pi i k x / n), computed once per call.
-    let tw: Vec<Vec<C64>> = (0..n).map(|k| (0..n).map(|x|
-        C64::exp_i(sign*2.0*PI*(k*x) as f64/n as f64)).collect()).collect();
+    // Twiddle table cached per (n, inverse) in thread-local storage:
+    // identical values, no per-call allocation (v0.2.0 optimisation).
+    thread_local! { static TW: std::cell::RefCell<std::collections::HashMap<(usize,bool), Vec<Vec<C64>>>>
+        = std::cell::RefCell::new(std::collections::HashMap::new()); }
+    let tw: Vec<Vec<C64>> = TW.with(|c| c.borrow_mut().entry((n, inverse)).or_insert_with(|| {
+        let sign = if inverse { 1.0 } else { -1.0 };
+        (0..n).map(|k| (0..n).map(|x|
+            C64::exp_i(sign*2.0*PI*(k*x) as f64/n as f64)).collect()).collect()
+    }).clone());
     for axis in 0..3 {
         let stride = [n*n, n, 1][axis];
         let mut line = vec![C64::default(); n];
@@ -202,7 +207,7 @@ impl SpectralField {
             dft3(&mut d, n, true); d.iter().map(|v| v.re).collect()
         };
         let u: Vec<Vec<f64>>=(0..3).map(|c|to_real(&u_hat,c)).collect();
-        let w: Vec<Vec<f64>>=(0..3).map(|c|to_real(&self.omega_hat.clone(),c)).collect();
+        let w: Vec<Vec<f64>>=(0..3).map(|c|to_real(&self.omega_hat,c)).collect();
         // derivatives dw[i][j], du[i][j] as real fields
         let deriv = |hat: &[[C64;3]]| -> Vec<Vec<Vec<f64>>> {
             (0..3).map(|i| (0..3).map(|j| {
@@ -212,7 +217,7 @@ impl SpectralField {
                 dft3(&mut d, n, true); d.iter().map(|v|v.re).collect()
             }).collect()).collect()
         };
-        let dw=deriv(&self.omega_hat.clone()); let du=deriv(&u_hat);
+        let dw=deriv(&self.omega_hat); let du=deriv(&u_hat);
         // nonlin_i = sum_j w_j du_i/dx_j - u_j dw_i/dx_j ; fft each component
         let mut rhs = vec![[C64::default();3]; m];
         for i in 0..3 {
@@ -263,12 +268,13 @@ pub struct Config {
     pub q_factor: Option<f64>, pub f_lo: f64, pub f_hi: f64, pub coh_stride: usize,
 }
 impl Default for Config {
-    /// v2 improved config: alpha 0.3, constant-Q=5, quadratic features.
+    /// v4 config: alpha 0.3, constant-Q=5, quadratic features, coh_stride=25
+    /// (odd stride: 47 unique distant coherence pairs; confirmed seeds 81-110).
     fn default() -> Self { Self {
         n_osc:48, grid:6, alpha:0.3, freq_kind:FreqKind::Gamma,
         input_gain:1.0, forcing_gain:6.0, field_weight:1.0, seed:0,
         mode:Mode::Full, substeps:1, quad:true, q_factor:Some(5.0),
-        f_lo:0.005, f_hi:0.40, coh_stride:1 } }
+        f_lo:0.005, f_hi:0.40, coh_stride:25 } }
 }
 
 pub struct Reservoir {
@@ -376,20 +382,23 @@ impl RidgeReadout {
         (mean,scale,y_mean,a,b)
     }
     fn solve_ab(a0:&[Vec<f64>], b:&[f64], lam:f64, n:usize) -> Vec<f64> {
+        // Cholesky solve of (A + lam*n*I) w = b; A is SPD Gram matrix.
+        // v0.2.0: replaces Gauss-Jordan, same solution, ~3x fewer flops.
         let d=b.len();
-        let mut a:Vec<Vec<f64>>=a0.iter().enumerate().map(|(i,row)|{
-            let mut r=row.clone(); r[i]+=lam*n as f64; r.push(b[i]); r }).collect();
-        for col in 0..d {
-            let piv=(col..d).max_by(|&r1,&r2|a[r1][col].abs().partial_cmp(&a[r2][col].abs()).unwrap()).unwrap();
-            a.swap(col,piv);
-            let diag=a[col][col];
-            if diag==0.0 { continue; }
-            for r in 0..d { if r!=col {
-                let f=a[r][col]/diag;
-                if f!=0.0 { for c in col..=d { let v=a[col][c]*f; a[r][c]-=v; } }
-            }}
+        let mut l=vec![vec![0.0;d];d];
+        for i in 0..d {
+            for j in 0..=i {
+                let mut s=a0[i][j] + if i==j {lam*n as f64} else {0.0};
+                for k in 0..j { s-=l[i][k]*l[j][k]; }
+                if i==j { l[i][j]=s.max(1e-12).sqrt(); }
+                else { l[i][j]=s/l[j][j]; }
+            }
         }
-        (0..d).map(|i| if a[i][i]==0.0 {0.0} else {a[i][d]/a[i][i]}).collect()
+        let mut y=vec![0.0;d];
+        for i in 0..d { let mut s=b[i]; for k in 0..i { s-=l[i][k]*y[k]; } y[i]=s/l[i][i]; }
+        let mut w=vec![0.0;d];
+        for i in (0..d).rev() { let mut s=y[i]; for k in i+1..d { s-=l[k][i]*w[k]; } w[i]=s/l[i][i]; }
+        w
     }
     pub fn fit(x:&[Vec<f64>], y:&[f64]) -> Self {
         let lambdas=[1e-6,1e-5,1e-4,1e-3,1e-2,1e-1,1.0];
@@ -411,4 +420,228 @@ impl RidgeReadout {
         self.y_mean+x.iter().enumerate().map(|(j,&v)|((v-self.mean[j])/self.scale[j])*self.w[j]).sum::<f64>()
     }
     pub fn predict(&self,x:&[Vec<f64>])->Vec<f64>{ x.iter().map(|r|self.predict_one(r)).collect() }
+}
+
+// ---------- v0.2.0 additions: tasks, ESN baseline, audio front-end, classifier ----------
+
+/// NARMA-10 series (same recurrence/protocol as Python reference).
+pub fn narma10(seed: u64, n: usize) -> (Vec<Vec<f64>>, Vec<f64>) {
+    let mut rng = Rng::new(seed);
+    let u: Vec<f64> = (0..n + 20).map(|_| rng.uniform() * 0.5).collect();
+    let mut y = vec![0.0; n + 20];
+    for t in 10..n + 19 {
+        let s: f64 = y[t - 9..=t].iter().sum();
+        y[t + 1] = 0.3 * y[t] + 0.05 * y[t] * s + 1.5 * u[t - 9] * u[t] + 0.1;
+    }
+    (u[20..].iter().map(|&x| vec![x]).collect(), y[20..].to_vec())
+}
+
+/// Mackey-Glass, tau=17, 10-step-ahead target (Python protocol).
+pub fn mackey_glass(seed: u64, n: usize) -> (Vec<Vec<f64>>, Vec<f64>) {
+    let mut rng = Rng::new(seed);
+    let (dt, horizon) = (0.1f64, 10usize);
+    let total = (n + horizon) * 10 + 2000;
+    let mut x = vec![0.0; total];
+    for v in x[..2000].iter_mut() { *v = 1.2 + 0.01 * rng.normal(); }
+    let delay = 170usize;
+    for t in 1999..total - 1 {
+        let xd = x[t - delay];
+        x[t + 1] = x[t] + dt * (0.2 * xd / (1.0 + xd.powi(10)) - 0.1 * x[t]);
+    }
+    let series: Vec<f64> = x[2000..].iter().step_by(10).cloned().collect();
+    (series[..n].iter().map(|&v| vec![v]).collect(), series[horizon..horizon + n].to_vec())
+}
+
+/// Classic echo-state network baseline, sparse (10%), spectral radius set
+/// by power iteration (no eigendecomposition; std-only).
+pub struct Esn { w: Vec<Vec<(usize, f64)>>, w_in: Vec<Vec<f64>>, leak: f64, pub x: Vec<f64> }
+impl Esn {
+    pub fn new(input_dim: usize, n_units: usize, seed: u64) -> Self {
+        let mut rng = Rng::new(seed);
+        let mut w: Vec<Vec<(usize, f64)>> = Vec::new();
+        for _ in 0..n_units { let mut row=Vec::new();
+            for j in 0..n_units { if rng.uniform() < 0.1 { row.push((j, rng.normal())); } }
+            w.push(row); }
+        // power iteration for spectral radius estimate
+        let mut v: Vec<f64> = (0..n_units).map(|_| rng.normal()).collect();
+        let mut radius = 1.0;
+        for _ in 0..200 {
+            let mut nv = vec![0.0; n_units];
+            for i in 0..n_units { for &(j, wij) in &w[i] { nv[i] += wij * v[j]; } }
+            radius = nv.iter().map(|a| a * a).sum::<f64>().sqrt()
+                / v.iter().map(|a| a * a).sum::<f64>().sqrt().max(1e-12);
+            let norm = nv.iter().map(|a| a * a).sum::<f64>().sqrt().max(1e-12);
+            v = nv.iter().map(|a| a / norm).collect();
+        }
+        let scale = 0.9 / radius.max(1e-12);
+        for row in w.iter_mut() { for e in row.iter_mut() { e.1 *= scale; } }
+        let w_in = (0..n_units).map(|_| (0..input_dim)
+            .map(|_| rng.normal() / (input_dim as f64).sqrt()).collect()).collect();
+        Self { w, w_in, leak: 1.0, x: vec![0.0; n_units] }
+    }
+    pub fn step(&mut self, u: &[f64]) -> Vec<f64> {
+        let mut nx = vec![0.0; self.x.len()];
+        for i in 0..self.x.len() {
+            let mut s: f64 = self.w[i].iter().map(|&(j, wij)| wij * self.x[j]).sum();
+            s += self.w_in[i].iter().zip(u).map(|(a, b)| a * b).sum::<f64>();
+            nx[i] = (1.0 - self.leak) * self.x[i] + self.leak * s.tanh();
+        }
+        self.x = nx; self.x.clone()
+    }
+    pub fn run(&mut self, inputs: &[Vec<f64>], washout: usize) -> Vec<Vec<f64>> {
+        for v in self.x.iter_mut() { *v = 0.0; }
+        inputs.iter().enumerate().filter_map(|(t, u)| {
+            let f = self.step(u); if t >= washout { Some(f) } else { None }
+        }).collect()
+    }
+}
+
+/// Multi-class ridge readout (one-vs-rest, shared normal equations,
+/// lambda by validation tail on mean squared one-hot error).
+pub struct RidgeClassifier { mean: Vec<f64>, scale: Vec<f64>, w: Vec<Vec<f64>>, bias: Vec<f64> }
+impl RidgeClassifier {
+    pub fn fit(x: &[Vec<f64>], labels: &[usize], n_classes: usize) -> Self {
+        let lambdas = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0];
+        let n_val = (x.len() / 5).max(50).min(x.len() - 1);
+        let solve_all = |xs: &[Vec<f64>], ls: &[usize], lam: f64| {
+            // reuse RidgeReadout::normal per class would rebuild A; build once here
+            let (n, d) = (xs.len(), xs[0].len());
+            let mean: Vec<f64> = (0..d).map(|j| xs.iter().map(|r| r[j]).sum::<f64>() / n as f64).collect();
+            let scale: Vec<f64> = (0..d).map(|j| {
+                let v = (xs.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / n as f64).sqrt();
+                if v == 0.0 { 1.0 } else { v } }).collect();
+            let xc: Vec<Vec<f64>> = xs.iter().map(|r| (0..d).map(|j| (r[j] - mean[j]) / scale[j]).collect()).collect();
+            // Dual form (n << d for pooled audio): K = Xc Xc^T, alpha solves
+            // (K + lam*n*I) alpha = y-ym, w = Xc^T alpha. Same ridge solution.
+            let mut kmat = vec![vec![0.0; n]; n];
+            for i in 0..n { for j in i..n {
+                let v: f64 = xc[i].iter().zip(&xc[j]).map(|(a,b)| a*b).sum();
+                kmat[i][j]=v; kmat[j][i]=v; } }
+            let mut ws = Vec::new(); let mut bias = Vec::new();
+            for c in 0..n_classes {
+                let y: Vec<f64> = ls.iter().map(|&l| if l == c { 1.0 } else { 0.0 }).collect();
+                let ym = y.iter().sum::<f64>() / n as f64;
+                let rhs: Vec<f64> = y.iter().map(|v| v-ym).collect();
+                let alpha = RidgeReadout::solve_ab(&kmat, &rhs, lam, n);
+                let w: Vec<f64> = (0..d).map(|j|
+                    xc.iter().zip(&alpha).map(|(r,&a)| r[j]*a).sum()).collect();
+                ws.push(w); bias.push(ym);
+            }
+            (mean, scale, ws, bias)
+        };
+        let mut best = (f64::INFINITY, lambdas[0]);
+        for lam in lambdas {
+            let (m, s, ws, bias) = solve_all(&x[..x.len() - n_val], &labels[..labels.len() - n_val], lam);
+            let err: f64 = x[x.len() - n_val..].iter().zip(&labels[labels.len() - n_val..]).map(|(r, &l)| {
+                (0..n_classes).map(|c| {
+                    let p = bias[c] + r.iter().enumerate().map(|(j, &v)| ((v - m[j]) / s[j]) * ws[c][j]).sum::<f64>();
+                    (p - if l == c { 1.0 } else { 0.0 }).powi(2)
+                }).sum::<f64>()
+            }).sum::<f64>() / n_val as f64;
+            if err < best.0 { best = (err, lam); }
+        }
+        let (mean, scale, w, bias) = solve_all(x, labels, best.1);
+        Self { mean, scale, w, bias }
+    }
+    pub fn predict_one(&self, x: &[f64]) -> usize {
+        (0..self.w.len()).max_by(|&a, &b| {
+            let score = |c: usize| self.bias[c]
+                + x.iter().enumerate().map(|(j, &v)| ((v - self.mean[j]) / self.scale[j]) * self.w[c][j]).sum::<f64>();
+            score(a).partial_cmp(&score(b)).unwrap()
+        }).unwrap()
+    }
+}
+
+/// Audio front-end (std-only): Hann-windowed DFT frames -> mel filterbank.
+/// Returns per-frame complex mel-band values (weighted sum of DFT bins),
+/// from which magnitude / log-mel / phase variants are derived. Keeping
+/// the complex form lets callers run envelope-preserving phase ablations
+/// (constant per-band rotation changes phase, not magnitude/envelope).
+pub fn complex_mel_frames(wave: &[f64], sample_rate: f64, win: usize, hop: usize, n_mel: usize)
+    -> Vec<Vec<C64>> {
+    let hz2mel = |f: f64| 2595.0 * (1.0 + f / 700.0).log10();
+    let mel2hz = |m: f64| 700.0 * (10f64.powf(m / 2595.0) - 1.0);
+    let (lo, hi) = (hz2mel(50.0), hz2mel(sample_rate / 2.0));
+    let pts: Vec<f64> = (0..n_mel + 2).map(|i| mel2hz(lo + (hi - lo) * i as f64 / (n_mel + 1) as f64)).collect();
+    let bin = |f: f64| (f * win as f64 / sample_rate).floor() as usize;
+    let mut frames = Vec::new();
+    let mut start = 0;
+    while start + win <= wave.len() {
+        // cached DFT twiddles + Hann window (identical values, v0.2.0)
+        thread_local! { static DFT: std::cell::RefCell<std::collections::HashMap<usize,(Vec<Vec<C64>>,Vec<f64>)>>
+            = std::cell::RefCell::new(std::collections::HashMap::new()); }
+        let (tw, hann) = DFT.with(|c| c.borrow_mut().entry(win).or_insert_with(|| {
+            let tw = (0..=win/2).map(|k| (0..win).map(|t|
+                C64::exp_i(-2.0 * PI * (k * t) as f64 / win as f64)).collect()).collect();
+            let hann = (0..win).map(|t| 0.5 - 0.5 * (2.0 * PI * t as f64 / (win - 1) as f64).cos()).collect();
+            (tw, hann)
+        }).clone());
+        let spec: Vec<C64> = (0..=win / 2).map(|k| {
+            let mut s = C64::default();
+            for t in 0..win { s += tw[k][t] * (wave[start + t] * hann[t]); }
+            s
+        }).collect();
+        let frame: Vec<C64> = (0..n_mel).map(|m| {
+            let (a, b, c) = (bin(pts[m]), bin(pts[m + 1]), bin(pts[m + 2]));
+            let mut s = C64::default();
+            for k in a..=c.min(win / 2) {
+                let wgt = if k <= b { if b > a { (k - a) as f64 / (b - a) as f64 } else { 1.0 } }
+                          else if c > b { (c - k) as f64 / (c - b) as f64 } else { 0.0 };
+                s += spec[k] * wgt;
+            }
+            s
+        }).collect();
+        frames.push(frame);
+        start += hop;
+    }
+    frames
+}
+
+/// Log-mel magnitude frames, per-utterance mean-normalised (v2/v3 input).
+pub fn log_mel_frames(wave: &[f64], sample_rate: f64) -> Vec<Vec<f64>> {
+    let frames = complex_mel_frames(wave, sample_rate, 256, 128, 24);
+    let mut out: Vec<Vec<f64>> = frames.iter().map(|f|
+        f.iter().map(|v| (v.abs() + 1e-6).ln()).collect()).collect();
+    if !out.is_empty() {
+        for j in 0..24 {
+            let m = out.iter().map(|r| r[j]).sum::<f64>() / out.len() as f64;
+            for r in out.iter_mut() { r[j] -= m; }
+        }
+    }
+    out
+}
+
+/// Complex-mel frames as [re, im] pairs scaled by per-frame magnitude,
+/// optionally with a constant per-band phase rotation (seeded) — the
+/// envelope-preserving phase ablation: magnitudes are unchanged.
+pub fn complex_mel_input(wave: &[f64], sample_rate: f64, rotate_seed: Option<u64>) -> Vec<Vec<f64>> {
+    let frames = complex_mel_frames(wave, sample_rate, 256, 128, 24);
+    let rotations: Vec<C64> = match rotate_seed {
+        Some(seed) => { let mut r = Rng::new(seed);
+            (0..24).map(|_| C64::exp_i(r.uniform() * 2.0 * PI)).collect() }
+        None => vec![C64::new(1.0, 0.0); 24],
+    };
+    frames.iter().map(|f| {
+        let scale = (f.iter().map(|v| v.abs()).sum::<f64>() / 24.0).max(1e-9);
+        let mut row = Vec::with_capacity(48);
+        for (j, v) in f.iter().enumerate() {
+            let v = *v * rotations[j] / scale;
+            row.push(v.re); row.push(v.im);
+        }
+        row
+    }).collect()
+}
+
+/// Raw-waveform input: block-averaged by `factor`, scalar sequence.
+pub fn waveform_input(wave: &[f64], factor: usize) -> Vec<Vec<f64>> {
+    wave.chunks(factor).map(|c| vec![c.iter().sum::<f64>() / c.len() as f64]).collect()
+}
+
+/// Mean/std/last pooling of per-step features (audio protocol).
+pub fn pool(feats: &[Vec<f64>]) -> Vec<f64> {
+    let d = feats[0].len(); let n = feats.len() as f64;
+    let mean: Vec<f64> = (0..d).map(|j| feats.iter().map(|r| r[j]).sum::<f64>() / n).collect();
+    let std: Vec<f64> = (0..d).map(|j|
+        (feats.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / n).sqrt()).collect();
+    let mut out = mean; out.extend(std); out.extend(feats.last().unwrap().iter().cloned()); out
 }

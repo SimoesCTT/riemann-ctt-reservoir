@@ -10,7 +10,11 @@ stretching, divergence-free projection, exact diffusion, 2/3
 dealiasing, hard state bound. Only a linear ridge readout trains —
 convex, fast, on-device, no cloud.
 
-## Measured results (Python reference, fresh seeds 10–19, RESULTS_V2)
+## Measured results v0.2.0 (Rust, fresh seeds 81–110, RESULTS_V4)
+
+Gamma coh_stride=25: NARMA-10 0.2120, Mackey-Glass 0.0214, Lorenz 0.5720, delay-15 memory 0.3820 — beats log-spaced (0.2826/0.0282/0.6012/0.4497), random-log and ESN-384 (0.3682/0.0652/1.0201/0.9884); shuffled gamma ties ordered, so the distribution helps, order does not. Audio synthetic test near chance; real FSDD parity from v2/v3. Full tables/stats: `../RESULTS_V4.md`.
+
+## Earlier results (Python reference, fresh seeds 10–19, RESULTS_V2)
 
 | Variant | NARMA-10 NRMSE ↓ | Mackey-Glass +10 ↓ | FSDD digits acc ↑ |
 |---|---|---|---|
@@ -34,6 +38,8 @@ are used as known constants.
 ```sh
 cargo test
 cargo run --release --example narma10
+cargo run --release --example bench_v4 reg   # 30-seed confirmatory
+cargo run --release --example bench_v4 audio
 ```
 
 Note: the Rust RNG stream differs from numpy's, so random weights

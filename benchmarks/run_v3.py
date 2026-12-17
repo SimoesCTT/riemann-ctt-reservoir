@@ -352,13 +352,24 @@ def run_audio(pool, out, t0):
     save(out)
 
 
-REG2_SEEDS = list(range(50, 80))
+# Seed 75 excluded: its NARMA-10 target series diverges to inf
+# (generator instability, found 2026-12-17 before any reg2 result was
+# recorded); replaced by next fresh seed 80 for both tasks so all
+# conditions stay paired on 30 seeds.
+REG2_SEEDS = [s for s in range(50, 81) if s != 75]
+# Baselines included (2026-12-17 daily run) so the coh24 candidate is
+# paired against log/random/shuffled/ESN on the same fresh seeds,
+# per the standing honest-protocol rule.
 REG2_CONDITIONS = ["gamma_ordered", "gamma_perm9001",
-                   "gamma_ordered_coh24", "log_ordered_coh24"]
+                   "gamma_ordered_coh24", "log_ordered_coh24",
+                   "gamma_shuffled777", "log_ordered", "random_log", "esn"]
 
 
 def run_reg2(pool, out, t0):
     """Confirmatory: strided coherence hypothesis, fresh seeds 50-79."""
+    out["_meta"]["reg2_seeds"] = REG2_SEEDS
+    out["_meta"]["reg2_seed_note"] = (
+        "seed 75 excluded (NARMA target diverges to inf), replaced by 80")
     out.setdefault("regression_confirm", {})
     for name in REG2_CONDITIONS:
         if name in out["regression_confirm"]:
@@ -373,7 +384,14 @@ def run_reg2(pool, out, t0):
               entry["mackey"]["mean"], f"{time.time()-t0:.0f}s", flush=True)
     pairs = [("gamma_ordered_coh24", "gamma_ordered"),
              ("gamma_ordered_coh24", "gamma_perm9001"),
-             ("gamma_ordered_coh24", "log_ordered_coh24")]
+             ("gamma_ordered_coh24", "log_ordered_coh24"),
+             ("gamma_ordered_coh24", "gamma_shuffled777"),
+             ("gamma_ordered_coh24", "log_ordered"),
+             ("gamma_ordered_coh24", "random_log"),
+             ("gamma_ordered_coh24", "esn"),
+             ("gamma_ordered", "log_ordered"),
+             ("gamma_ordered", "random_log"),
+             ("gamma_ordered", "esn")]
     out["regression_confirm_paired"] = {
         f"{a} vs {b}": {task: paired(
             out["regression_confirm"][a][task]["per_seed"],
@@ -385,9 +403,11 @@ def run_reg2(pool, out, t0):
 def main():
     phase = sys.argv[1] if len(sys.argv) > 1 else "all"
     t0 = time.time()
-    build_caches()
+    needs_audio = phase in ("tune", "audio", "all")
+    if needs_audio:
+        build_caches()
     out = load_out()
-    with Pool(4, initializer=_init_audio) as pool:
+    with Pool(4, initializer=_init_audio if needs_audio else None) as pool:
         if phase in ("reg", "all"):
             run_reg(pool, out, t0)
         if phase in ("tune", "all"):

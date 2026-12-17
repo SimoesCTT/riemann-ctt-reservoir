@@ -94,3 +94,38 @@ fn modes_and_feature_dim() {
         assert!(feats.iter().all(|r| r.len() == m.feature_dim() && r.iter().all(|v| v.is_finite())));
     }
 }
+
+#[test]
+fn v4_tasks_esn_audio_classifier() {
+    let (u, y) = narma10(81, 500);
+    assert_eq!(u.len(), 500); assert!(y.iter().all(|v| v.is_finite()));
+    let (u, y) = mackey_glass(81, 500);
+    assert_eq!(y.len(), 500); assert!(u.iter().all(|r| r[0].is_finite()));
+    let mut esn = Esn::new(1, 64, 1);
+    let f = esn.run(&vec![vec![0.5]; 50], 0);
+    assert_eq!(f.len(), 50); assert!(f.iter().all(|r| r.iter().all(|v| v.is_finite())));
+    // audio: magnitude invariant under per-band phase rotation (envelope preserved)
+    let wave: Vec<f64> = (0..4000).map(|t| (2.0*std::f64::consts::PI*440.0*t as f64/8000.0).sin()).collect();
+    let a = complex_mel_frames(&wave, 8000.0, 256, 128, 24);
+    let b = complex_mel_input(&wave, 8000.0, Some(7));
+    let c = complex_mel_input(&wave, 8000.0, None);
+    assert!(!a.is_empty() && a[0].len() == 24 && b[0].len() == 48);
+    for (rb, rc) in b.iter().zip(&c) {
+        for j in 0..24 {
+            let mb = (rb[2*j].powi(2)+rb[2*j+1].powi(2)).sqrt();
+            let mc = (rc[2*j].powi(2)+rc[2*j+1].powi(2)).sqrt();
+            assert!((mb-mc).abs() < 1e-9);
+        }
+    }
+    assert_eq!(log_mel_frames(&wave, 8000.0)[0].len(), 24);
+    assert_eq!(waveform_input(&wave, 16).len(), 250);
+    // classifier learns separable pooled features
+    let mut rng = Rng::new(5);
+    let (mut x, mut labels) = (Vec::new(), Vec::new());
+    for i in 0..300 { let c = i % 3;
+        let ctr=[[0.0,0.0],[3.0,0.0],[0.0,3.0]][c]; x.push(vec![ctr[0]+rng.normal()*0.1, ctr[1]+rng.normal()*0.1]); labels.push(c); }
+    let clf = RidgeClassifier::fit(&x, &labels, 3);
+    let acc = x.iter().zip(&labels).filter(|(r,&l)| clf.predict_one(r)==l).count() as f64/300.0;
+    assert!(acc > 0.95, "acc {acc}");
+    assert_eq!(pool(&vec![vec![1.0,2.0],vec![3.0,4.0]]).len(), 6);
+}
