@@ -129,30 +129,35 @@ fn dft3(data: &mut [C64], n: usize, inverse: bool) {
     // identical values, no per-call allocation (v0.2.0 optimisation).
     thread_local! { static TW: std::cell::RefCell<std::collections::HashMap<(usize,bool), Vec<Vec<C64>>>>
         = std::cell::RefCell::new(std::collections::HashMap::new()); }
-    let tw: Vec<Vec<C64>> = TW.with(|c| c.borrow_mut().entry((n, inverse)).or_insert_with(|| {
-        let sign = if inverse { 1.0 } else { -1.0 };
-        (0..n).map(|k| (0..n).map(|x|
-            C64::exp_i(sign*2.0*PI*(k*x) as f64/n as f64)).collect()).collect()
-    }).clone());
-    for axis in 0..3 {
-        let stride = [n*n, n, 1][axis];
+    // v0.4: borrow the cached table instead of cloning it per call;
+    // identical twiddle values and summation order.
+    TW.with(|c| {
+        let mut cache = c.borrow_mut();
+        let tw = cache.entry((n, inverse)).or_insert_with(|| {
+            let sign = if inverse { 1.0 } else { -1.0 };
+            (0..n).map(|k| (0..n).map(|x|
+                C64::exp_i(sign*2.0*PI*(k*x) as f64/n as f64)).collect()).collect::<Vec<Vec<C64>>>()
+        });
         let mut line = vec![C64::default(); n];
         let mut out = vec![C64::default(); n];
-        for base in 0..n*n*n {
-            // only process lines once: coordinate along axis == 0
-            let coord = (base / stride) % n;
-            if coord != 0 { continue; }
-            for i in 0..n { line[i] = data[base + i*stride]; }
-            for k in 0..n {
-                let mut s = C64::default();
-                for x in 0..n {
-                    s += line[x] * tw[k][x];
+        for axis in 0..3 {
+            let stride = [n*n, n, 1][axis];
+            for base in 0..n*n*n {
+                // only process lines once: coordinate along axis == 0
+                let coord = (base / stride) % n;
+                if coord != 0 { continue; }
+                for i in 0..n { line[i] = data[base + i*stride]; }
+                for k in 0..n {
+                    let mut s = C64::default();
+                    for x in 0..n {
+                        s += line[x] * tw[k][x];
+                    }
+                    out[k] = s;
                 }
-                out[k] = s;
+                for i in 0..n { data[base + i*stride] = out[i]; }
             }
-            for i in 0..n { data[base + i*stride] = out[i]; }
         }
-    }
+    });
     if inverse { let s = 1.0/((n*n*n) as f64); for v in data.iter_mut() { *v = *v * s; } }
 }
 
@@ -266,6 +271,12 @@ pub struct Config {
     pub input_gain: f64, pub forcing_gain: f64, pub field_weight: f64,
     pub seed: u64, pub mode: Mode, pub substeps: usize, pub quad: bool,
     pub q_factor: Option<f64>, pub f_lo: f64, pub f_hi: f64, pub coh_stride: usize,
+    /// v0.4 perturbation learning: per-oscillator log-frequency offsets
+    /// (freq *= exp(offset)); empty = all zero (frozen v0.2 behaviour).
+    pub freq_log_offsets: Vec<f64>,
+    /// Per-oscillator input-coupling phase offsets in radians
+    /// (w_in row rotated by exp(i*offset)); empty = all zero.
+    pub phase_offsets: Vec<f64>,
 }
 impl Default for Config {
     /// v4 config: alpha 0.3, constant-Q=5, quadratic features, coh_stride=25
@@ -274,7 +285,8 @@ impl Default for Config {
         n_osc:48, grid:6, alpha:0.3, freq_kind:FreqKind::Gamma,
         input_gain:1.0, forcing_gain:6.0, field_weight:1.0, seed:0,
         mode:Mode::Full, substeps:1, quad:true, q_factor:Some(5.0),
-        f_lo:0.005, f_hi:0.40, coh_stride:25 } }
+        f_lo:0.005, f_hi:0.40, coh_stride:25,
+        freq_log_offsets:Vec::new(), phase_offsets:Vec::new() } }
 }
 
 pub struct Reservoir {
@@ -286,14 +298,18 @@ pub struct Reservoir {
 impl Reservoir {
     pub fn new(input_dim: usize, cfg: Config) -> Self {
         let mut rng=Rng::new(cfg.seed);
-        let freqs=frequencies(cfg.freq_kind,cfg.n_osc,cfg.seed,cfg.f_lo,cfg.f_hi);
+        let mut freqs=frequencies(cfg.freq_kind,cfg.n_osc,cfg.seed,cfg.f_lo,cfg.f_hi);
+        for (i,f) in freqs.iter_mut().enumerate() {
+            if let Some(&o)=cfg.freq_log_offsets.get(i) { *f*=o.exp(); }
+        }
         let poles:Vec<C64>=freqs.iter().map(|&f|{
             let radius=match cfg.q_factor {
                 Some(q)=>(-PI*f/q).exp().min(0.999),
                 None=>(-(0.03+0.15*f)).exp() };
             C64::exp_i(2.0*PI*f)*radius }).collect();
         let w_in:Vec<Vec<C64>>=(0..cfg.n_osc).map(|i|{
-            let phase=C64::exp_i(i as f64*2.399963);
+            let phase=C64::exp_i(i as f64*2.399963
+                + cfg.phase_offsets.get(i).copied().unwrap_or(0.0));
             (0..input_dim).map(|_| phase*(cfg.input_gain*rng.normal()/(input_dim as f64).sqrt())).collect()
         }).collect();
         let field=SpectralField::new(cfg.grid,cfg.alpha);
@@ -363,41 +379,47 @@ pub struct RidgeReadout { mean:Vec<f64>, scale:Vec<f64>, y_mean:f64, w:Vec<f64>,
 impl RidgeReadout {
     /// Build normal equations once: returns (mean, scale, y_mean, A, b)
     /// where A = Xc^T Xc (no lambda), b = Xc^T (y - y_mean).
-    fn normal(x:&[Vec<f64>], y:&[f64]) -> (Vec<f64>,Vec<f64>,f64,Vec<Vec<f64>>,Vec<f64>) {
+    fn normal(x:&[Vec<f64>], y:&[f64]) -> (Vec<f64>,Vec<f64>,f64,Vec<f64>,Vec<f64>) {
+        // v0.4: flat Gram matrix, standardised rows on the fly. Same
+        // arithmetic order per element as the nested-Vec version.
         let (n,d)=(x.len(),x[0].len());
         let mean:Vec<f64>=(0..d).map(|j|x.iter().map(|r|r[j]).sum::<f64>()/n as f64).collect();
         let scale:Vec<f64>=(0..d).map(|j|{
             let v=(x.iter().map(|r|(r[j]-mean[j]).powi(2)).sum::<f64>()/n as f64).sqrt();
             if v==0.0 {1.0} else {v} }).collect();
         let y_mean=y.iter().sum::<f64>()/n as f64;
-        let xc:Vec<Vec<f64>>=x.iter().map(|r|(0..d).map(|j|(r[j]-mean[j])/scale[j]).collect()).collect();
-        let mut a=vec![vec![0.0;d];d]; let mut b=vec![0.0;d];
-        for (r,&yy) in xc.iter().zip(y) {
+        let mut a=vec![0.0;d*d]; let mut b=vec![0.0;d];
+        let mut r=vec![0.0;d];
+        for (row,&yy) in x.iter().zip(y) {
+            for j in 0..d { r[j]=(row[j]-mean[j])/scale[j]; }
             for i in 0..d {
                 b[i]+=r[i]*(yy-y_mean);
-                for j in i..d { a[i][j]+=r[i]*r[j]; }
+                let ri=r[i];
+                let arow=&mut a[i*d+i..i*d+d];
+                for (aj,&rj) in arow.iter_mut().zip(&r[i..]) { *aj+=ri*rj; }
             }
         }
-        for i in 0..d { for j in 0..i { a[i][j]=a[j][i]; } }
+        for i in 0..d { for j in 0..i { a[i*d+j]=a[j*d+i]; } }
         (mean,scale,y_mean,a,b)
     }
-    fn solve_ab(a0:&[Vec<f64>], b:&[f64], lam:f64, n:usize) -> Vec<f64> {
+    fn solve_ab(a0:&[f64], b:&[f64], lam:f64, n:usize) -> Vec<f64> {
         // Cholesky solve of (A + lam*n*I) w = b; A is SPD Gram matrix.
         // v0.2.0: replaces Gauss-Jordan, same solution, ~3x fewer flops.
+        // v0.4: flat storage, same summation order.
         let d=b.len();
-        let mut l=vec![vec![0.0;d];d];
+        let mut l=vec![0.0;d*d];
         for i in 0..d {
             for j in 0..=i {
-                let mut s=a0[i][j] + if i==j {lam*n as f64} else {0.0};
-                for k in 0..j { s-=l[i][k]*l[j][k]; }
-                if i==j { l[i][j]=s.max(1e-12).sqrt(); }
-                else { l[i][j]=s/l[j][j]; }
+                let mut s=a0[i*d+j] + if i==j {lam*n as f64} else {0.0};
+                for k in 0..j { s-=l[i*d+k]*l[j*d+k]; }
+                if i==j { l[i*d+j]=s.max(1e-12).sqrt(); }
+                else { l[i*d+j]=s/l[j*d+j]; }
             }
         }
         let mut y=vec![0.0;d];
-        for i in 0..d { let mut s=b[i]; for k in 0..i { s-=l[i][k]*y[k]; } y[i]=s/l[i][i]; }
+        for i in 0..d { let mut s=b[i]; for k in 0..i { s-=l[i*d+k]*y[k]; } y[i]=s/l[i*d+i]; }
         let mut w=vec![0.0;d];
-        for i in (0..d).rev() { let mut s=y[i]; for k in i+1..d { s-=l[k][i]*w[k]; } w[i]=s/l[i][i]; }
+        for i in (0..d).rev() { let mut s=y[i]; for k in i+1..d { s-=l[k*d+i]*w[k]; } w[i]=s/l[i*d+i]; }
         w
     }
     pub fn fit(x:&[Vec<f64>], y:&[f64]) -> Self {
@@ -415,6 +437,14 @@ impl RidgeReadout {
         let (mean,scale,y_mean,a,b)=Self::normal(x,y);
         let w=Self::solve_ab(&a,&b,best.1,x.len());
         Self{mean,scale,y_mean,w,lambda:best.1}
+    }
+    /// Fit with a fixed lambda (no validation-tail selection). Used as the
+    /// cheap inner objective for perturbation learning, where the readout
+    /// is refit at every objective evaluation.
+    pub fn fit_fixed(x:&[Vec<f64>], y:&[f64], lambda:f64) -> Self {
+        let (mean,scale,y_mean,a,b)=Self::normal(x,y);
+        let w=Self::solve_ab(&a,&b,lambda,x.len());
+        Self{mean,scale,y_mean,w,lambda}
     }
     pub fn predict_one(&self,x:&[f64])->f64{
         self.y_mean+x.iter().enumerate().map(|(j,&v)|((v-self.mean[j])/self.scale[j])*self.w[j]).sum::<f64>()
@@ -515,10 +545,10 @@ impl RidgeClassifier {
             let xc: Vec<Vec<f64>> = xs.iter().map(|r| (0..d).map(|j| (r[j] - mean[j]) / scale[j]).collect()).collect();
             // Dual form (n << d for pooled audio): K = Xc Xc^T, alpha solves
             // (K + lam*n*I) alpha = y-ym, w = Xc^T alpha. Same ridge solution.
-            let mut kmat = vec![vec![0.0; n]; n];
+            let mut kmat = vec![0.0; n*n];
             for i in 0..n { for j in i..n {
                 let v: f64 = xc[i].iter().zip(&xc[j]).map(|(a,b)| a*b).sum();
-                kmat[i][j]=v; kmat[j][i]=v; } }
+                kmat[i*n+j]=v; kmat[j*n+i]=v; } }
             let mut ws = Vec::new(); let mut bias = Vec::new();
             for c in 0..n_classes {
                 let y: Vec<f64> = ls.iter().map(|&l| if l == c { 1.0 } else { 0.0 }).collect();
@@ -1002,4 +1032,101 @@ impl TrainablePhaseNet {
         self.set_params(&best.1);
         best.2
     }
+}
+
+// ---------- v0.4.0: perturbation learning (derivative-free) ----------
+//
+// Americo's suggestion after BPTT failed (v5): learn by perturbation.
+// These optimisers minimise a scalar objective over a parameter vector
+// theta (here: per-oscillator log-frequency + phase offsets and global
+// log-scales around the frozen reservoir; theta=0 is exactly v0.2).
+// No gradients, no backprop through time: the reservoir structure and
+// the ridge readout stay intact, only theta moves. All three return
+// the best theta *evaluated* on the objective (best-on-validation
+// checkpointing) and the number of objective evaluations used, so a
+// random-search control with the same budget is the honest comparator.
+
+fn clamp_theta(theta: &mut [f64], bounds: &[f64]) {
+    for (t, &b) in theta.iter_mut().zip(bounds) { *t = t.clamp(-b, b); }
+}
+
+/// SPSA (Spall): simultaneous perturbation stochastic approximation.
+/// 2 objective evaluations per iteration regardless of dimension.
+/// Gains a_k = a/(k+1+10)^0.602, c_k = c/(k+1)^0.101 (standard exponents).
+pub fn perturb_spsa(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
+                    iters: usize, a: f64, c: f64, seed: u64,
+                    bounds: &[f64]) -> (Vec<f64>, f64, usize) {
+    let mut rng = Rng::new(seed);
+    let mut theta = vec![0.0; dim];
+    let (mut best_theta, mut best_f) = (theta.clone(), f64::INFINITY);
+    for k in 0..iters {
+        let ak = a / (k as f64 + 11.0).powf(0.602);
+        let ck = c / (k as f64 + 1.0).powf(0.101);
+        let delta: Vec<f64> = (0..dim)
+            .map(|_| if rng.uniform() < 0.5 { -1.0 } else { 1.0 }).collect();
+        let mut tp: Vec<f64> = theta.iter().zip(&delta).map(|(t, d)| t + ck * d).collect();
+        let mut tm: Vec<f64> = theta.iter().zip(&delta).map(|(t, d)| t - ck * d).collect();
+        clamp_theta(&mut tp, bounds); clamp_theta(&mut tm, bounds);
+        let fp = objective(&tp); let fm = objective(&tm);
+        if fp < best_f { best_f = fp; best_theta = tp; }
+        if fm < best_f { best_f = fm; best_theta = tm; }
+        for i in 0..dim {
+            theta[i] -= ak * (fp - fm) / (2.0 * ck * delta[i]);
+        }
+        clamp_theta(&mut theta, bounds);
+    }
+    (best_theta, best_f, 2 * iters)
+}
+
+/// Antithetic NES (natural evolution strategies): Gaussian perturbations,
+/// gradient estimated from mirrored pairs, plain SGD step on theta.
+pub fn perturb_nes(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
+                   gens: usize, pairs: usize, sigma: f64, lr: f64, seed: u64,
+                   bounds: &[f64]) -> (Vec<f64>, f64, usize) {
+    let mut rng = Rng::new(seed);
+    let mut theta = vec![0.0; dim];
+    let (mut best_theta, mut best_f) = (theta.clone(), f64::INFINITY);
+    for _ in 0..gens {
+        let mut grad = vec![0.0; dim];
+        for _ in 0..pairs {
+            let eps: Vec<f64> = (0..dim).map(|_| rng.normal()).collect();
+            let mut tp: Vec<f64> = theta.iter().zip(&eps).map(|(t, e)| t + sigma * e).collect();
+            let mut tm: Vec<f64> = theta.iter().zip(&eps).map(|(t, e)| t - sigma * e).collect();
+            clamp_theta(&mut tp, bounds); clamp_theta(&mut tm, bounds);
+            let fp = objective(&tp); let fm = objective(&tm);
+            if fp < best_f { best_f = fp; best_theta = tp; }
+            if fm < best_f { best_f = fm; best_theta = tm; }
+            for i in 0..dim { grad[i] += (fp - fm) / (2.0 * sigma) * eps[i] / pairs as f64; }
+        }
+        for i in 0..dim { theta[i] -= lr * grad[i]; }
+        clamp_theta(&mut theta, bounds);
+    }
+    (best_theta, best_f, 2 * pairs * gens)
+}
+
+/// (1+1)-ES hill climbing with 1/5-rule-style sigma adaptation.
+/// `active` masks which coordinates may move (e.g. phase-only or
+/// global-scalars-only); inactive coordinates stay at 0. The initial
+/// theta=0 evaluation counts toward the budget.
+pub fn perturb_evo11(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
+                     evals: usize, sigma0: f64, seed: u64,
+                     bounds: &[f64], active: &[bool]) -> (Vec<f64>, f64, usize) {
+    let mut rng = Rng::new(seed);
+    let mut theta = vec![0.0; dim];
+    let mut f = objective(&theta);
+    let mut sigma = sigma0;
+    for _ in 1..evals {
+        let mut cand = theta.clone();
+        for i in 0..dim { if active[i] { cand[i] += sigma * rng.normal(); } }
+        clamp_theta(&mut cand, bounds);
+        let fc = objective(&cand);
+        if fc < f {
+            theta = cand; f = fc;
+            sigma *= 0.2f64.exp();          // success: widen
+        } else {
+            sigma *= (-0.05f64).exp();      // failure: narrow (targets ~20% success)
+        }
+        sigma = sigma.clamp(1e-4, 1.0);
+    }
+    (theta, f, evals)
 }

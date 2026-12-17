@@ -3,7 +3,13 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.3.0 2026-12-18 (phase-coefficient front-end + reconstruction, experimental trainable net that measured worse than frozen, scaling map; 9 tests). See RESULTS_V5.md — frozen reservoir remains default. Rust crate in `rust/` (std-only,
+**Status: v0.4.0 2026-12-18 (perturbation learning: (1+1)-evolutionary
+hill climbing on frequency/phase/global offsets beats frozen reservoir
+and same-budget random search, 20 fresh seeds; SPSA/NES weaker;
+phase-only offsets do almost nothing; 10 tests). See RESULTS_V6.md.
+Frozen reservoir remains the default configuration; perturbation is
+the opt-in learning method. v0.3.0 added the phase-coefficient
+front-end and an experimental trainable net that measured worse. Rust crate in `rust/` (std-only,
 `cargo test`), Python reference in `src/`. Licence: `LICENSE`
 (source-available, see below).**
 

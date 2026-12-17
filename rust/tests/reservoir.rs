@@ -197,3 +197,38 @@ fn v5_phase_coeff_frontend() {
     assert_eq!(full[0].len(), 72); assert_eq!(amp[0].len(), 24); assert_eq!(ph[0].len(), 48);
     assert!(full.iter().all(|r| r.iter().all(|v| v.is_finite())));
 }
+
+#[test]
+fn v6_perturbation_offsets_and_optimisers() {
+    // Zero offsets = frozen behaviour exactly.
+    let mut rng = Rng::new(5);
+    let u: Vec<Vec<f64>> = (0..300).map(|_| vec![rng.normal() * 0.5]).collect();
+    let f0 = Reservoir::new(1, Config { seed: 7, ..Default::default() }).run(&u, 0);
+    let f1 = Reservoir::new(1, Config { seed: 7,
+        freq_log_offsets: vec![0.0; 48], phase_offsets: vec![0.0; 48],
+        ..Default::default() }).run(&u, 0);
+    assert_eq!(f0, f1);
+    // Non-zero offsets change features; freq offset scales the frequency.
+    let r = Reservoir::new(1, Config { seed: 7,
+        freq_log_offsets: vec![0.5; 48], ..Default::default() });
+    let base = frequencies(FreqKind::Gamma, 48, 7, 0.005, 0.40);
+    assert!((r.freqs[0] - base[0] * 0.5f64.exp()).abs() < 1e-12);
+    let f2 = Reservoir::new(1, Config { seed: 7,
+        phase_offsets: vec![0.3; 48], ..Default::default() }).run(&u, 0);
+    assert!(f0.last().unwrap().iter().zip(f2.last().unwrap())
+        .any(|(a, b)| (a - b).abs() > 1e-6));
+    // Optimisers minimise a quadratic bowl (optimum at 0.3 in every coord).
+    let bowl = |t: &[f64]| t.iter().map(|x| (x - 0.3).powi(2)).sum::<f64>();
+    let bounds = vec![1.0; 20];
+    let (t, f, n) = perturb_spsa(&mut |t| bowl(t), 20, 300, 0.05, 0.05, 1, &bounds);
+    assert_eq!(n, 600); assert!(f < 0.5, "spsa bowl f={f} t0={}", t[0]);
+    let (_t, f, n) = perturb_nes(&mut |t| bowl(t), 20, 60, 4, 0.1, 0.02, 1, &bounds);
+    assert_eq!(n, 480); assert!(f < 0.5, "nes bowl f={f}");
+    let active = vec![true; 20];
+    let (_t, f, n) = perturb_evo11(&mut |t| bowl(t), 20, 400, 0.1, 1, &bounds, &active);
+    assert_eq!(n, 400); assert!(f < 0.2, "evo11 bowl f={f}");
+    // Masked evo11 leaves inactive coordinates at exactly 0.
+    let mut mask = vec![false; 20]; mask[0] = true;
+    let (t, _f, _n) = perturb_evo11(&mut |t| bowl(t), 20, 50, 0.1, 1, &bounds, &mask);
+    assert!(t[1..].iter().all(|&x| x == 0.0));
+}
