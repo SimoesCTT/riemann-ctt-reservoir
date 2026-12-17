@@ -232,3 +232,35 @@ fn v6_perturbation_offsets_and_optimisers() {
     let (t, _f, _n) = perturb_evo11(&mut |t| bowl(t), 20, 50, 0.1, 1, &bounds, &mask);
     assert!(t[1..].iter().all(|&x| x == 0.0));
 }
+
+#[test]
+fn v7_cma_es_optimises_and_field_golden() {
+    // CMA-ES on a 20-d ill-conditioned ellipsoid: must get far below
+    // the theta=0 value and below a same-budget random search.
+    let dim = 20;
+    let bounds = vec![3.0; dim];
+    let mut obj = |t: &[f64]| -> f64 {
+        t.iter().enumerate().map(|(i, v)| {
+            let scale = 10f64.powf(3.0 * i as f64 / (dim - 1) as f64);
+            scale * (v - 0.5).powi(2)
+        }).sum()
+    };
+    let f0 = obj(&vec![0.0; dim]);
+    let (theta, f, used) = perturb_cma(&mut obj, dim, 601, 0.3, 42, &bounds);
+    assert!(used <= 601 && used > 500, "used {used}");
+    assert!(f < f0 * 0.05, "cma f {f} vs f0 {f0}"); // 601 evals, pop 12: CMA is budget-hungry
+    assert!(theta.iter().all(|v| v.abs() <= 3.0));
+    // sphere: CMA reaches near optimum
+    let mut sphere = |t: &[f64]| t.iter().map(|v| (v - 0.3).powi(2)).sum::<f64>();
+    let (_, f, _) = perturb_cma(&mut sphere, 10, 401, 0.5, 7, &vec![3.0; 10]);
+    assert!(f < 0.01, "sphere f {f}"); // matches reference CMA at 401 evals
+    // v0.5 derivative-matrix field: golden checksums from the
+    // pre-optimisation DFT implementation (seed 999 NARMA).
+    let (u, _y) = narma10(999, 3200);
+    let feats = Reservoir::new(1, Config { seed: 999, ..Default::default() })
+        .run(&u[..2200], 200);
+    let s: f64 = feats[999].iter().sum();
+    let sq: f64 = feats[999].iter().map(|v| v * v).sum();
+    assert!((s - 13.771204988864).abs() < 1e-9, "sum {s}");
+    assert!((sq - 28.488219999551).abs() < 1e-9, "sumsq {sq}");
+}

@@ -10,6 +10,15 @@ stretching, divergence-free projection, exact diffusion, 2/3
 dealiasing, hard state bound. Only a linear ridge readout trains —
 convex, fast, on-device, no cloud.
 
+## Measured results v0.5.0 (perturbation learning, RESULTS_V7)
+Phase dropped, theta=53 freq/global, direct full-reservoir 121 evals,
+10 fresh seeds: (1+1)-ES 0.161/0.034/0.547/0.080, CMA-ES
+0.168/0.036/0.375/0.079 (NARMA/Mackey/Lorenz/memory), frozen
+0.248/0.064/0.621/0.435, LSTM 0.526/0.040/0.196/0.894,
+GRU 0.472/0.039/0.260/0.740. Reservoir beats RNNs on NARMA+memory,
+loses Lorenz. API: perturb_evo11 / perturb_cma / perturb_spsa /
+perturb_nes.
+
 ## Measured results v0.2.0 (Rust, fresh seeds 81–110, RESULTS_V4)
 
 Gamma coh_stride=25: NARMA-10 0.2120, Mackey-Glass 0.0214, Lorenz 0.5720, delay-15 memory 0.3820 — beats log-spaced (0.2826/0.0282/0.6012/0.4497), random-log and ESN-384 (0.3682/0.0652/1.0201/0.9884); shuffled gamma ties ordered, so the distribution helps, order does not. Audio synthetic test near chance; real FSDD parity from v2/v3. Full tables/stats: `../RESULTS_V4.md`.

@@ -3,15 +3,14 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.4.0 2026-12-18 (perturbation learning: (1+1)-evolutionary
-hill climbing on frequency/phase/global offsets beats frozen reservoir
-and same-budget random search, 20 fresh seeds; SPSA/NES weaker;
-phase-only offsets do almost nothing; 10 tests). See RESULTS_V6.md.
-Frozen reservoir remains the default configuration; perturbation is
-the opt-in learning method. v0.3.0 added the phase-coefficient
-front-end and an experimental trainable net that measured worse. Rust crate in `rust/` (std-only,
-`cargo test`), Python reference in `src/`. Licence: `LICENSE`
-(source-available, see below).**
+**Status: v0.5.0 2026-12-18 (phase offsets dropped; theta =
+48 frequency + 5 global; direct full-reservoir perturbation at
+121 evals; CMA-ES added; LSTM/GRU baselines run. (1+1)-ES
+NARMA 0.161 / Mackey 0.034 / Lorenz 0.547-med0.372 / memory 0.080,
+CMA 0.168 / 0.036 / 0.375 / 0.079, 10 fresh seeds; both beat frozen
+paired on all tasks. Reservoir beats LSTM/GRU 10/10 on NARMA and
+memory, ties Mackey, loses Lorenz. See RESULTS_V7.md. Frozen remains
+default; perturbation is opt-in. 11 tests.)**
 
 ## Architecture
 

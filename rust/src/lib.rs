@@ -165,6 +165,10 @@ pub struct SpectralField {
     pub n: usize, pub alpha: f64, pub dt: f64,
     k: Vec<[f64;3]>, k2: Vec<f64>, dealias: Vec<bool>, diffusion: Vec<f64>,
     pub omega_hat: Vec<[C64;3]>, feat_mask: Vec<bool>,
+    /// Real spectral differentiation matrix (n x n, row-major), v0.5:
+    /// D[x][x'] = -(1/n) sum_m k_signed(m) sin(2 pi m (x-x')/n), the
+    /// exact real form of multiplying the DFT by i*k and inverting.
+    deriv_mat: Vec<f64>,
 }
 impl SpectralField {
     pub fn new(n: usize, alpha: f64) -> Self {
@@ -180,8 +184,14 @@ impl SpectralField {
             diffusion.push((-alpha*kk*dt).exp());
             feat_mask.push(kk>0.0 && kk<=5.0);
         }}}
+        let mut deriv_mat = vec![0.0; n*n];
+        for x in 0..n { for xp in 0..n {
+            deriv_mat[x*n+xp] = -(0..n).map(|mm|
+                k1[mm] * (2.0*PI*(mm as f64)*((x as f64)-(xp as f64))/(n as f64)).sin())
+                .sum::<f64>() / n as f64;
+        }}
         Self { n, alpha, dt, k, k2, dealias, diffusion,
-               omega_hat: vec![[C64::default();3]; n*n*n], feat_mask }
+               omega_hat: vec![[C64::default();3]; n*n*n], feat_mask, deriv_mat }
     }
     pub fn reset(&mut self) { for v in self.omega_hat.iter_mut() { *v=[C64::default();3]; } }
     fn project(&self, v: &mut [[C64;3]]) {
@@ -211,23 +221,37 @@ impl SpectralField {
             let mut d: Vec<C64> = hat.iter().map(|v| v[comp]).collect();
             dft3(&mut d, n, true); d.iter().map(|v| v.re).collect()
         };
+        // v0.5: derivative fields via the real spectral differentiation
+        // matrix applied to the real u/w fields (18 inverse DFTs -> 18
+        // small real matrix applications; mathematically identical for
+        // the dealias-masked state, summation order differs only).
         let u: Vec<Vec<f64>>=(0..3).map(|c|to_real(&u_hat,c)).collect();
         let w: Vec<Vec<f64>>=(0..3).map(|c|to_real(&self.omega_hat,c)).collect();
-        // derivatives dw[i][j], du[i][j] as real fields
-        let deriv = |hat: &[[C64;3]]| -> Vec<Vec<Vec<f64>>> {
-            (0..3).map(|i| (0..3).map(|j| {
-                let mut d: Vec<C64> = (0..m).map(|idx| {
-                    let v=hat[idx][i]*self.k[idx][j]; C64::new(-v.im, v.re) // i*k*hat
-                }).collect();
-                dft3(&mut d, n, true); d.iter().map(|v|v.re).collect()
-            }).collect()).collect()
-        };
-        let dw=deriv(&self.omega_hat); let du=deriv(&u_hat);
+        // deriv[field][i][axis] flat: field 0 = w, 1 = u; each m long.
+        let mut deriv = vec![0.0; 18*m];
+        for (fi, field) in [&w, &u].iter().enumerate() {
+            for i in 0..3 { for axis in 0..3 {
+                let stride = [n*n, n, 1][axis];
+                let out0 = ((fi*3 + i)*3 + axis) * m;
+                for base in 0..m {
+                    if (base / stride) % n != 0 { continue; }
+                    for x in 0..n {
+                        let mut s = 0.0;
+                        for xp in 0..n {
+                            s += self.deriv_mat[x*n + xp] * field[i][base + xp*stride];
+                        }
+                        deriv[out0 + base + x*stride] = s;
+                    }
+                }
+            }}
+        }
+        let dw = |i: usize, j: usize, idx: usize| deriv[((0*3 + i)*3 + j)*m + idx];
+        let du = |i: usize, j: usize, idx: usize| deriv[((1*3 + i)*3 + j)*m + idx];
         // nonlin_i = sum_j w_j du_i/dx_j - u_j dw_i/dx_j ; fft each component
         let mut rhs = vec![[C64::default();3]; m];
         for i in 0..3 {
             let mut d: Vec<C64> = (0..m).map(|idx| {
-                let mut s=0.0; for j in 0..3 { s += w[j][idx]*du[i][j][idx] - u[j][idx]*dw[i][j][idx]; }
+                let mut s=0.0; for j in 0..3 { s += w[j][idx]*du(i,j,idx) - u[j][idx]*dw(i,j,idx); }
                 C64::new(s,0.0)
             }).collect();
             dft3(&mut d, n, false);
@@ -276,6 +300,10 @@ pub struct Config {
     pub freq_log_offsets: Vec<f64>,
     /// Per-oscillator input-coupling phase offsets in radians
     /// (w_in row rotated by exp(i*offset)); empty = all zero.
+    /// Deprecated for learning: V6 showed phase-only perturbation does
+    /// almost nothing (readout undoes coupling-phase rotation), so V7+
+    /// perturbation theta is frequency/global only. Kept for API
+    /// compatibility.
     pub phase_offsets: Vec<f64>,
 }
 impl Default for Config {
@@ -383,10 +411,15 @@ impl RidgeReadout {
         // v0.4: flat Gram matrix, standardised rows on the fly. Same
         // arithmetic order per element as the nested-Vec version.
         let (n,d)=(x.len(),x[0].len());
-        let mean:Vec<f64>=(0..d).map(|j|x.iter().map(|r|r[j]).sum::<f64>()/n as f64).collect();
-        let scale:Vec<f64>=(0..d).map(|j|{
-            let v=(x.iter().map(|r|(r[j]-mean[j]).powi(2)).sum::<f64>()/n as f64).sqrt();
-            if v==0.0 {1.0} else {v} }).collect();
+        // v0.5: row-major mean/scale accumulation; per-column summation
+        // order identical to the column-at-a-time version.
+        let mut mean=vec![0.0;d];
+        for row in x { for j in 0..d { mean[j]+=row[j]; } }
+        for v in mean.iter_mut() { *v/=n as f64; }
+        let mut var=vec![0.0;d];
+        for row in x { for j in 0..d { var[j]+=(row[j]-mean[j]).powi(2); } }
+        let scale:Vec<f64>=var.iter().map(|&v|{
+            let v=(v/n as f64).sqrt(); if v==0.0 {1.0} else {v} }).collect();
         let y_mean=y.iter().sum::<f64>()/n as f64;
         let mut a=vec![0.0;d*d]; let mut b=vec![0.0;d];
         let mut r=vec![0.0;d];
@@ -1129,4 +1162,153 @@ pub fn perturb_evo11(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
         sigma = sigma.clamp(1e-4, 1.0);
     }
     (theta, f, evals)
+}
+
+/// Jacobi eigendecomposition of a symmetric matrix (flat row-major).
+/// Returns (eigenvalues, eigenvector matrix columns flat row-major:
+/// v[row*n+col] is component `row` of eigenvector `col`).
+fn jacobi_eigen(a_in: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
+    let mut a = a_in.to_vec();
+    let mut v = vec![0.0; n*n];
+    for i in 0..n { v[i*n+i] = 1.0; }
+    for _sweep in 0..100 {
+        let mut off = 0.0;
+        for i in 0..n { for j in (i+1)..n { off += a[i*n+j]*a[i*n+j]; } }
+        if off < 1e-24 { break; }
+        for p in 0..n { for q in (p+1)..n {
+            let apq = a[p*n+q];
+            if apq.abs() < 1e-300 { continue; }
+            let theta = 0.5 * (a[q*n+q] - a[p*n+p]) / apq;
+            let t = theta.signum() / (theta.abs() + (theta*theta + 1.0).sqrt());
+            let c = 1.0 / (t*t + 1.0).sqrt();
+            let s = t * c;
+            for k in 0..n {
+                let (akp, akq) = (a[k*n+p], a[k*n+q]);
+                a[k*n+p] = c*akp - s*akq;
+                a[k*n+q] = s*akp + c*akq;
+            }
+            for k in 0..n {
+                let (apk, aqk) = (a[p*n+k], a[q*n+k]);
+                a[p*n+k] = c*apk - s*aqk;
+                a[q*n+k] = s*apk + c*aqk;
+            }
+            for k in 0..n {
+                let (vkp, vkq) = (v[k*n+p], v[k*n+q]);
+                v[k*n+p] = c*vkp - s*vkq;
+                v[k*n+q] = s*vkp + c*vkq;
+            }
+        }}
+    }
+    ((0..n).map(|i| a[i*n+i]).collect(), v)
+}
+
+/// Full CMA-ES (Hansen's (mu/mu_w, lambda)-CMA with rank-one + rank-mu
+/// covariance update and CSA step-size control), starting at theta=0.
+/// Population lambda = 4 + floor(3 ln dim). Samples are clamped to
+/// `bounds` before evaluation (and the clamped point is what the
+/// update sees). The theta=0 evaluation counts toward `evals`; whole
+/// generations run while they fit in the remaining budget, so the
+/// number of evaluations used may be less than `evals` by < lambda.
+/// Returns (best theta evaluated, its objective, evaluations used).
+pub fn perturb_cma(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
+                   evals: usize, sigma0: f64, seed: u64,
+                   bounds: &[f64]) -> (Vec<f64>, f64, usize) {
+    let n = dim;
+    let lambda = 4 + (3.0 * (n as f64).ln()) as usize;
+    let mu = lambda / 2;
+    let mut weights: Vec<f64> = (0..mu)
+        .map(|i| ((mu as f64 + 0.5) / (i as f64 + 1.0)).ln()).collect();
+    let wsum: f64 = weights.iter().sum();
+    for w in weights.iter_mut() { *w /= wsum; }
+    let mueff = 1.0 / weights.iter().map(|w| w*w).sum::<f64>();
+    let nf = n as f64;
+    let cc = (4.0 + mueff/nf) / (nf + 4.0 + 2.0*mueff/nf);
+    let cs = (mueff + 2.0) / (nf + mueff + 5.0);
+    let c1 = 2.0 / ((nf + 1.3).powi(2) + mueff);
+    let cmu = (2.0 * (mueff - 2.0 + 1.0/mueff) / ((nf + 2.0).powi(2) + mueff))
+        .min(1.0 - c1);
+    let damps = 1.0 + 2.0 * (((mueff - 1.0)/(nf + 1.0)).sqrt() - 1.0).max(0.0) + cs;
+    let chi_n = nf.sqrt() * (1.0 - 1.0/(4.0*nf) + 1.0/(21.0*nf*nf));
+
+    let mut rng = Rng::new(seed);
+    let mut mean = vec![0.0; n];
+    let mut sigma = sigma0;
+    let mut pc = vec![0.0; n];
+    let mut ps = vec![0.0; n];
+    // C = B diag(d^2) B^T ; inv_sqrt_c = B diag(1/d) B^T
+    let mut cov = vec![0.0; n*n];
+    let mut bmat = vec![0.0; n*n];
+    let mut dvec = vec![1.0; n];
+    let mut inv_sqrt_c = vec![0.0; n*n];
+    for i in 0..n { cov[i*n+i] = 1.0; bmat[i*n+i] = 1.0; inv_sqrt_c[i*n+i] = 1.0; }
+
+    let mut used = 0usize;
+    let mut best_theta = mean.clone();
+    let mut best_f = objective(&mean);
+    used += 1;
+    let mut gen = 0usize;
+    while used + lambda <= evals {
+        gen += 1;
+        // sample lambda offspring: x = mean + sigma * B * (d . z)
+        let mut pop: Vec<(f64, Vec<f64>)> = Vec::with_capacity(lambda);
+        for _ in 0..lambda {
+            let z: Vec<f64> = (0..n).map(|_| rng.normal()).collect();
+            let mut x = mean.clone();
+            for i in 0..n {
+                let mut s = 0.0;
+                for j in 0..n { s += bmat[i*n+j] * dvec[j] * z[j]; }
+                x[i] += sigma * s;
+            }
+            clamp_theta(&mut x, bounds);
+            let f = objective(&x);
+            used += 1;
+            if f < best_f { best_f = f; best_theta = x.clone(); }
+            pop.push((f, x));
+        }
+        pop.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        let old_mean = mean.clone();
+        for i in 0..n {
+            mean[i] = (0..mu).map(|k| weights[k] * pop[k].1[i]).sum();
+        }
+        let y: Vec<f64> = mean.iter().zip(&old_mean).map(|(m, o)| (m - o) / sigma).collect();
+        // evolution path ps (step-size)
+        let inv_y: Vec<f64> = (0..n).map(|i|
+            (0..n).map(|j| inv_sqrt_c[i*n+j] * y[j]).sum()).collect();
+        let ps_coef = (cs * (2.0 - cs) * mueff).sqrt();
+        for i in 0..n { ps[i] = (1.0 - cs) * ps[i] + ps_coef * inv_y[i]; }
+        let ps_norm = ps.iter().map(|v| v*v).sum::<f64>().sqrt();
+        let hsig = if ps_norm / (1.0 - (1.0 - cs).powi(2 * gen as i32)).sqrt() / chi_n
+                      < 1.4 + 2.0/(nf + 1.0) { 1.0 } else { 0.0 };
+        // evolution path pc (covariance)
+        let pc_coef = (cc * (2.0 - cc) * mueff).sqrt();
+        for i in 0..n { pc[i] = (1.0 - cc) * pc[i] + hsig * pc_coef * y[i]; }
+        // covariance update: rank-one + rank-mu
+        let delta_hsig = (1.0 - hsig) * cc * (2.0 - cc);
+        let mut new_cov = vec![0.0; n*n];
+        for i in 0..n { for j in 0..n {
+            let mut s = (1.0 - c1 - cmu) * cov[i*n+j]
+                + c1 * (pc[i]*pc[j] + delta_hsig * cov[i*n+j]);
+            for k in 0..mu {
+                let yi = (pop[k].1[i] - old_mean[i]) / sigma;
+                let yj = (pop[k].1[j] - old_mean[j]) / sigma;
+                s += cmu * weights[k] * yi * yj;
+            }
+            new_cov[i*n+j] = s;
+        }}
+        // symmetrise, then eigendecompose
+        for i in 0..n { for j in 0..n {
+            cov[i*n+j] = 0.5 * (new_cov[i*n+j] + new_cov[j*n+i]);
+        }}
+        let (evals_c, evecs) = jacobi_eigen(&cov, n);
+        bmat = evecs;
+        for i in 0..n { dvec[i] = evals_c[i].max(1e-20).sqrt(); }
+        for i in 0..n { for j in 0..n {
+            inv_sqrt_c[i*n+j] = (0..n)
+                .map(|k| bmat[i*n+k] * bmat[j*n+k] / dvec[k]).sum();
+        }}
+        // step-size update (CSA)
+        sigma *= ((cs / damps) * (ps_norm / chi_n - 1.0)).exp();
+        sigma = sigma.clamp(1e-6, 2.0);
+    }
+    (best_theta, best_f, used)
 }
