@@ -487,6 +487,75 @@ impl RidgeReadout {
     pub fn weights(&self) -> (&[f64], &[f64], f64, &[f64]) { (&self.mean, &self.scale, self.y_mean, &self.w) }
 }
 
+// ---------- v0.6.0: 4-member ensemble with lambda-selected readouts ----------
+
+/// Four reservoirs sharing one config (including any learned
+/// frequency offsets in `cfg`), differing only in internal seed
+/// (`cfg.seed + 10000*k`, k=0..4: input coupling and forcing maps
+/// differ, gamma frequencies are seed-independent), each with its
+/// own validation-tail lambda-selected ridge readout
+/// (`RidgeReadout::fit`). Prediction is the mean of the four
+/// member predictions.
+///
+/// Measured (PROTOCOL_V14 / RESULTS_V14, fresh seeds, paired vs
+/// single reservoir + fixed lambda=1e-3): frozen Lorenz mean
+/// 0.899x (wins 19/20), NARMA 0.825x, Mackey 0.235x, memory
+/// 0.881x; with (1+1)-ES-learned theta Lorenz 0.726x, NARMA
+/// 0.838x, memory 0.726x; 0 catastrophes. Cost: 4x reservoir
+/// runs and readouts vs a single reservoir. Lambda selection
+/// alone is NOT recommended (Lorenz tail catastrophes in
+/// V11-V13); the ensemble is what tames it.
+pub struct ReservoirEnsemble {
+    members: Vec<(Reservoir, RidgeReadout)>,
+    pub input_dim: usize,
+}
+impl ReservoirEnsemble {
+    /// Fit on aligned series: `targets[t]` is the desired output
+    /// at step `t`; the first `washout` steps are discarded.
+    /// Leaves member state at the end of the training series, so
+    /// `step` continues seamlessly into a following test series.
+    pub fn fit(input_dim: usize, cfg: &Config, inputs: &[Vec<f64>],
+               targets: &[f64], washout: usize) -> Self {
+        assert_eq!(inputs.len(), targets.len());
+        assert!(inputs.len() > washout + 100, "need > washout+100 training steps");
+        let members = (0..4u64).map(|k| {
+            let mut c = cfg.clone();
+            c.seed = cfg.seed + 10000 * k;
+            let mut reservoir = Reservoir::new(input_dim, c);
+            let feats = reservoir.run(inputs, washout);
+            let readout = RidgeReadout::fit(&feats, &targets[washout..]);
+            (reservoir, readout)
+        }).collect();
+        Self { members, input_dim }
+    }
+    pub fn member_count(&self) -> usize { self.members.len() }
+    /// Lambda chosen by validation tail for each member.
+    pub fn lambdas(&self) -> Vec<f64> {
+        self.members.iter().map(|(_, r)| r.lambda).collect()
+    }
+    pub fn reset(&mut self) {
+        for (reservoir, _) in self.members.iter_mut() { reservoir.reset(); }
+    }
+    /// Advance all members one step; returns mean prediction.
+    pub fn step(&mut self, u: &[f64]) -> f64 {
+        assert_eq!(u.len(), self.input_dim);
+        let sum: f64 = self.members.iter_mut()
+            .map(|(reservoir, readout)| readout.predict_one(&reservoir.step(u)))
+            .sum();
+        sum / self.members.len() as f64
+    }
+    /// Reset, run a fresh series, return predictions from step
+    /// `washout` onward.
+    pub fn predict_series(&mut self, inputs: &[Vec<f64>], washout: usize) -> Vec<f64> {
+        self.reset();
+        inputs.iter().enumerate()
+            .filter_map(|(t, u)| {
+                let p = self.step(u);
+                if t >= washout { Some(p) } else { None }
+            }).collect()
+    }
+}
+
 // ---------- v0.2.0 additions: tasks, ESN baseline, audio front-end, classifier ----------
 
 /// NARMA-10 series (same recurrence/protocol as Python reference).
@@ -1312,3 +1381,4 @@ pub fn perturb_cma(objective: &mut dyn FnMut(&[f64]) -> f64, dim: usize,
     }
     (best_theta, best_f, used)
 }
+

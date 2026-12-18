@@ -1,0 +1,34 @@
+== stage frozen ==
+-- lorenz (n=20, seeds 361-380) --
+single_fixed         mean=0.6322 med=0.6246 p90=0.7232 max=0.7743 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel               mean=0.6244 med=0.6132 p90=0.7558 max=0.8803 cat=0/20 wins_vs_base=9/20 p=0.8238 mean_ratio=0.9875
+ens4                 mean=0.6203 med=0.6117 p90=0.7234 max=0.7698 cat=0/20 wins_vs_base=14/20 p=0.1153 mean_ratio=0.9811
+ens4_lamsel          mean=0.5686 med=0.5624 p90=0.7123 max=0.7904 cat=0/20 wins_vs_base=19/20 p=0.0000 mean_ratio=0.8994
+ens4_median          mean=0.6205 med=0.6128 p90=0.7249 max=0.7598 cat=0/20 wins_vs_base=14/20 p=0.1153 mean_ratio=0.9815
+ens4_lamsel_median   mean=0.5715 med=0.5648 p90=0.7140 max=0.8051 cat=0/20 wins_vs_base=19/20 p=0.0000 mean_ratio=0.9040
+   lamsel chosen lambdas (member 1): {1e-06: 5, 1e-05: 6, 0.0001: 3, 0.001: 6}
+-- mackey (n=20, seeds 361-380) --
+single_fixed         mean=0.0665 med=0.0664 p90=0.0797 max=0.0977 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel               mean=0.0212 med=0.0187 p90=0.0374 max=0.0442 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.3185
+ens4                 mean=0.0569 med=0.0564 p90=0.0660 max=0.0697 cat=0/20 wins_vs_base=16/20 p=0.0118 mean_ratio=0.8557
+ens4_lamsel          mean=0.0156 med=0.0160 p90=0.0200 max=0.0215 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.2351
+ens4_median          mean=0.0585 med=0.0605 p90=0.0689 max=0.0691 cat=0/20 wins_vs_base=15/20 p=0.0414 mean_ratio=0.8799
+ens4_lamsel_median   mean=0.0152 med=0.0156 p90=0.0196 max=0.0221 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.2278
+   lamsel chosen lambdas (member 1): {1e-06: 20}
+-- memory (n=20, seeds 361-380) --
+single_fixed         mean=0.4322 med=0.4289 p90=0.4641 max=0.4774 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel               mean=0.3893 med=0.3839 p90=0.4214 max=0.4511 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.9007
+ens4                 mean=0.4275 med=0.4270 p90=0.4604 max=0.4634 cat=0/20 wins_vs_base=17/20 p=0.0026 mean_ratio=0.9890
+ens4_lamsel          mean=0.3807 med=0.3771 p90=0.4086 max=0.4342 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8807
+ens4_median          mean=0.4277 med=0.4271 p90=0.4628 max=0.4638 cat=0/20 wins_vs_base=17/20 p=0.0026 mean_ratio=0.9896
+ens4_lamsel_median   mean=0.3815 med=0.3786 p90=0.4096 max=0.4339 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8827
+   lamsel chosen lambdas (member 1): {1e-06: 19, 1e-05: 1}
+-- narma (n=19, seeds 361-380) --
+single_fixed         mean=0.2634 med=0.2456 p90=0.2970 max=0.4770 cat=0/19 wins_vs_base=0/19 p=0.0000 mean_ratio=1.0000
+lamsel               mean=0.2290 med=0.2122 p90=0.2512 max=0.4419 cat=0/19 wins_vs_base=19/19 p=0.0000 mean_ratio=0.8695
+ens4                 mean=0.2576 med=0.2423 p90=0.2899 max=0.4708 cat=0/19 wins_vs_base=19/19 p=0.0000 mean_ratio=0.9778
+ens4_lamsel          mean=0.2174 med=0.2018 p90=0.2407 max=0.4440 cat=0/19 wins_vs_base=19/19 p=0.0000 mean_ratio=0.8252
+ens4_median          mean=0.2582 med=0.2426 p90=0.2896 max=0.4722 cat=0/19 wins_vs_base=19/19 p=0.0000 mean_ratio=0.9803
+ens4_lamsel_median   mean=0.2182 med=0.2023 p90=0.2426 max=0.4442 cat=0/19 wins_vs_base=19/19 p=0.0000 mean_ratio=0.8283
+   lamsel chosen lambdas (member 1): {1e-06: 12, 1e-05: 6, 0.0001: 1}
+GATE A ens4_lamsel: PASS {'lorenz_mean<=0.95x': True, 'lorenz_median<=base': True, 'lorenz_p90<=base': True, 'lorenz_max<=1.05x': True, 'lorenz_wins>=12': True, 'no_catastrophes': True, 'other_means<=1.05x': True}

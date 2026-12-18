@@ -1,0 +1,27 @@
+== stage frozen ==
+-- lorenz (n=20) --
+single_fixed   mean=0.6622 med=0.6560 max=0.7872 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.6769 med=0.6447 max=0.9971 cat=0/20 wins_vs_base=7/20 p=0.2632 mean_ratio=1.0223
+ens4           mean=0.6482 med=0.6465 max=0.7602 cat=0/20 wins_vs_base=16/20 p=0.0118 mean_ratio=0.9789
+ens4_lamsel    mean=0.6308 med=0.6324 max=0.8147 cat=0/20 wins_vs_base=15/20 p=0.0414 mean_ratio=0.9526
+   lamsel chosen lambdas: {1e-06: 7, 1e-05: 5, 0.0001: 4, 0.001: 4}
+-- mackey (n=20) --
+single_fixed   mean=0.0698 med=0.0683 max=0.0979 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.0219 med=0.0173 max=0.0409 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.3135
+ens4           mean=0.0564 med=0.0584 max=0.0667 cat=0/20 wins_vs_base=16/20 p=0.0118 mean_ratio=0.8083
+ens4_lamsel    mean=0.0150 med=0.0154 max=0.0251 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.2154
+   lamsel chosen lambdas: {1e-06: 20}
+-- memory (n=20) --
+single_fixed   mean=0.4342 med=0.4322 max=0.4827 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.3858 med=0.3830 max=0.4229 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8886
+ens4           mean=0.4310 med=0.4329 max=0.4746 cat=0/20 wins_vs_base=15/20 p=0.0414 mean_ratio=0.9926
+ens4_lamsel    mean=0.3800 med=0.3793 max=0.4205 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8753
+   lamsel chosen lambdas: {1e-06: 20}
+-- narma (n=20) --
+single_fixed   mean=0.2533 med=0.2578 max=0.2969 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.2201 med=0.2222 max=0.2422 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8691
+ens4           mean=0.2498 med=0.2547 max=0.2952 cat=0/20 wins_vs_base=16/20 p=0.0118 mean_ratio=0.9863
+ens4_lamsel    mean=0.2075 med=0.2077 max=0.2338 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8195
+   lamsel chosen lambdas: {1e-06: 15, 1e-05: 5}
+GATE A lamsel: FAIL {'lorenz_mean<=0.95x': False, 'lorenz_median<=base': True, 'lorenz_max<=base': False, 'lorenz_wins>=12': False, 'no_catastrophes': True, 'other_means<=1.05x': True}
+GATE A ens4: FAIL {'lorenz_mean<=0.95x': False, 'lorenz_median<=base': True, 'lorenz_max<=base': True, 'lorenz_wins>=12': True, 'no_catastrophes': True, 'other_means<=1.05x': True}

@@ -1,0 +1,144 @@
+
+== narma (test NRMSE, seeds 233-242) ==
+variant                 mean  median     max cat>1   train x_frozen  x_osc
+frozen_full            0.252   0.250   0.281     0   0.216     1.00   0.61  n=10
+osc_ridge              0.413   0.411   0.449     0   0.394     1.64   1.00  n=10
+re_ridge               0.489   0.494   0.545     0   0.471     1.94   1.19  n=10
+phase_random           0.926   0.922   0.974     0   0.912     3.68   2.24  n=10
+phase_raw              0.663   0.651   0.719     0   0.657     2.63   1.61  n=10
+phase_unit             0.827   0.822   0.873     0   0.813     3.28   2.00  n=10
+phase_std              0.511   0.512   0.610     0   0.495     2.03   1.24  n=10
+phase_raw_q2           0.659   0.649   0.717     0   0.657     2.62   1.60  n=10
+phase_raw_q3           0.621   0.616   0.661     0   0.612     2.47   1.50  n=10
+phase_raw_q4           0.593   0.595   0.636     0   0.584     2.35   1.44  n=10
+phase_unit_all         0.668   0.665   0.745     0   0.653     2.65   1.62  n=10
+sign96                 0.579   0.572   0.655     0   0.575     2.30   1.40  n=10
+phase_freqcodebook     0.571   0.572   0.653     0   0.559     2.27   1.38  n=10
+phase_sel_es           0.614   0.598   0.704     0   0.599     2.44   1.49  n=10
+phase_pool_sel_es      0.719   0.709   0.805     0   0.701     2.86   1.74  n=10
+w4_96                  0.445   0.432   0.517     0   0.421     1.77   1.08  n=10
+
+== mackey (test NRMSE, seeds 233-242) ==
+variant                 mean  median     max cat>1   train x_frozen  x_osc
+frozen_full            0.059   0.049   0.104     0   0.061     1.00   0.22  n=10
+osc_ridge              0.276   0.278   0.355     0   0.280     4.65   1.00  n=10
+re_ridge               0.411   0.411   0.482     0   0.411     6.91   1.49  n=10
+phase_random           0.756   0.744   0.925     0   0.757    12.71   2.73  n=10
+phase_raw              0.754   0.751   0.895     0   0.759    12.68   2.73  n=10
+phase_unit             0.816   0.806   0.904     0   0.814    13.72   2.95  n=10
+phase_std              0.535   0.561   0.591     0   0.537     8.99   1.93  n=10
+phase_raw_q2           0.725   0.703   0.872     0   0.728    12.20   2.62  n=10
+phase_raw_q3           0.703   0.693   0.824     0   0.707    11.82   2.54  n=10
+phase_raw_q4           0.649   0.650   0.717     0   0.655    10.92   2.35  n=10
+phase_unit_all         0.598   0.591   0.717     0   0.605    10.06   2.17  n=10
+sign96                 0.579   0.578   0.617     0   0.577     9.74   2.10  n=10
+phase_freqcodebook     0.722   0.735   0.865     0   0.727    12.14   2.61  n=10
+phase_sel_es           0.622   0.659   0.725     0   0.628    10.46   2.25  n=10
+phase_pool_sel_es      0.617   0.630   0.731     0   0.620    10.38   2.23  n=10
+w4_96                  0.410   0.407   0.511     0   0.413     6.89   1.48  n=10
+
+== lorenz (test NRMSE, seeds 233-242) ==
+variant                 mean  median     max cat>1   train x_frozen  x_osc
+frozen_full            0.625   0.615   0.744     0   0.524     1.00   0.61  n=10
+osc_ridge              1.024   1.009   1.073     8   0.981     1.64   1.00  n=10
+re_ridge               1.017   1.009   1.052     8   0.987     1.63   0.99  n=10
+phase_random           1.003   1.003   1.009     8   0.998     1.61   0.98  n=10
+phase_raw              1.006   1.005   1.022     8   0.995     1.61   0.98  n=10
+phase_unit             1.014   1.011   1.043     8   0.989     1.62   0.99  n=10
+phase_std              1.008   1.006   1.022     8   0.994     1.61   0.98  n=10
+phase_raw_q2           1.006   1.008   1.015     8   0.995     1.61   0.98  n=10
+phase_raw_q3           1.008   1.006   1.024     8   0.994     1.61   0.98  n=10
+phase_raw_q4           1.009   1.009   1.026     8   0.993     1.62   0.99  n=10
+phase_unit_all         0.854   0.862   0.969     0   0.772     1.37   0.83  n=10
+sign96                 1.005   1.004   1.021     8   0.995     1.61   0.98  n=10
+phase_freqcodebook     1.006   1.004   1.022     8   0.995     1.61   0.98  n=10
+phase_sel_es           1.009   1.007   1.035     8   0.994     1.61   0.99  n=10
+phase_pool_sel_es      0.568   0.563   0.662     0   0.540     0.91   0.56  n=10
+w4_96                  1.017   1.009   1.064     8   0.989     1.63   0.99  n=10
+
+== memory (test NRMSE, seeds 233-242) ==
+variant                 mean  median     max cat>1   train x_frozen  x_osc
+frozen_full            0.434   0.429   0.462     0   0.405     1.00   0.99  n=10
+osc_ridge              0.437   0.433   0.462     0   0.417     1.01   1.00  n=10
+re_ridge               0.596   0.594   0.618     0   0.580     1.37   1.36  n=10
+phase_random           0.996   0.996   1.002     2   0.992     2.29   2.28  n=10
+phase_raw              0.697   0.696   0.718     0   0.687     1.61   1.59  n=10
+phase_unit             0.842   0.840   0.879     0   0.821     1.94   1.93  n=10
+phase_std              0.621   0.624   0.652     0   0.610     1.43   1.42  n=10
+phase_raw_q2           0.744   0.745   0.814     0   0.732     1.71   1.70  n=10
+phase_raw_q3           0.699   0.695   0.756     0   0.689     1.61   1.60  n=10
+phase_raw_q4           0.666   0.667   0.703     0   0.657     1.53   1.52  n=10
+phase_unit_all         0.867   0.864   0.905     0   0.815     2.00   1.98  n=10
+sign96                 0.747   0.749   0.771     0   0.738     1.72   1.71  n=10
+phase_freqcodebook     0.667   0.666   0.698     0   0.659     1.53   1.52  n=10
+phase_sel_es           0.702   0.706   0.739     0   0.699     1.62   1.61  n=10
+phase_pool_sel_es      0.824   0.822   0.859     0   0.803     1.90   1.88  n=10
+w4_96                  0.518   0.528   0.563     0   0.504     1.19   1.18  n=10
+
+== paired wins (test NRMSE lower) ==
+narma    phase_raw vs phase_random: 10/10 p=0.00195
+narma    phase_pool_sel_es vs phase_random: 10/10 p=0.00195
+narma    phase_raw vs osc_ridge: 0/10 p=0.00195
+narma    phase_pool_sel_es vs frozen_full: 0/10 p=0.00195
+narma    phase_pool_sel_es vs w4_96: 0/10 p=0.00195
+narma    phase_raw_q4 vs sign96: 5/10 p=1
+mackey   phase_raw vs phase_random: 6/10 p=0.754
+mackey   phase_pool_sel_es vs phase_random: 9/10 p=0.0215
+mackey   phase_raw vs osc_ridge: 0/10 p=0.00195
+mackey   phase_pool_sel_es vs frozen_full: 0/10 p=0.00195
+mackey   phase_pool_sel_es vs w4_96: 0/10 p=0.00195
+mackey   phase_raw_q4 vs sign96: 0/10 p=0.00195
+lorenz   phase_raw vs phase_random: 2/10 p=0.109
+lorenz   phase_pool_sel_es vs phase_random: 10/10 p=0.00195
+lorenz   phase_raw vs osc_ridge: 9/10 p=0.0215
+lorenz   phase_pool_sel_es vs frozen_full: 9/10 p=0.0215
+lorenz   phase_pool_sel_es vs w4_96: 10/10 p=0.00195
+lorenz   phase_raw_q4 vs sign96: 1/10 p=0.0215
+memory   phase_raw vs phase_random: 10/10 p=0.00195
+memory   phase_pool_sel_es vs phase_random: 10/10 p=0.00195
+memory   phase_raw vs osc_ridge: 0/10 p=0.00195
+memory   phase_pool_sel_es vs frozen_full: 0/10 p=0.00195
+memory   phase_pool_sel_es vs w4_96: 0/10 p=0.00195
+memory   phase_raw_q4 vs sign96: 10/10 p=0.00195
+
+== per-seed test NRMSE: frozen_full / phase_raw / phase_pool_sel_es / w4_96 ==
+narma    233 0.250 0.648 0.666 0.517
+narma    234 0.248 0.719 0.668 0.487
+narma    235 0.240 0.703 0.666 0.434
+narma    236 0.243 0.609 0.688 0.420
+narma    237 0.257 0.695 0.805 0.414
+narma    238 0.250 0.653 0.740 0.429
+narma    239 0.236 0.647 0.789 0.404
+narma    240 0.262 0.702 0.699 0.437
+narma    241 0.251 0.625 0.754 0.427
+narma    242 0.281 0.626 0.718 0.478
+mackey   233 0.097 0.698 0.692 0.406
+mackey   234 0.104 0.779 0.515 0.425
+mackey   235 0.044 0.657 0.653 0.408
+mackey   236 0.053 0.759 0.731 0.490
+mackey   237 0.038 0.838 0.621 0.316
+mackey   238 0.060 0.895 0.639 0.511
+mackey   239 0.044 0.592 0.471 0.393
+mackey   240 0.045 0.727 0.662 0.418
+mackey   241 0.041 0.742 0.587 0.389
+mackey   242 0.069 0.850 0.600 0.343
+lorenz   233 0.744 1.012 0.569 1.027
+lorenz   234 0.629 1.009 0.575 1.025
+lorenz   235 0.699 1.011 0.637 1.025
+lorenz   236 0.589 1.008 0.585 1.009
+lorenz   237 0.466 0.998 0.489 0.998
+lorenz   238 0.642 1.022 0.556 1.064
+lorenz   239 0.723 0.995 0.662 1.000
+lorenz   240 0.566 1.002 0.533 1.007
+lorenz   241 0.601 1.003 0.557 1.008
+lorenz   242 0.585 1.002 0.522 1.002
+memory   233 0.419 0.718 0.842 0.525
+memory   234 0.426 0.716 0.859 0.531
+memory   235 0.429 0.691 0.813 0.481
+memory   236 0.428 0.698 0.840 0.531
+memory   237 0.441 0.663 0.791 0.540
+memory   238 0.430 0.701 0.819 0.474
+memory   239 0.431 0.685 0.810 0.563
+memory   240 0.462 0.694 0.825 0.505
+memory   241 0.458 0.718 0.824 0.530
+memory   242 0.420 0.691 0.814 0.502

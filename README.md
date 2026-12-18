@@ -3,14 +3,12 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.5.0 2026-12-18 (phase offsets dropped; theta =
-48 frequency + 5 global; direct full-reservoir perturbation at
-121 evals; CMA-ES added; LSTM/GRU baselines run. (1+1)-ES
-NARMA 0.161 / Mackey 0.034 / Lorenz 0.547-med0.372 / memory 0.080,
-CMA 0.168 / 0.036 / 0.375 / 0.079, 10 fresh seeds; both beat frozen
-paired on all tasks. Reservoir beats LSTM/GRU 10/10 on NARMA and
-memory, ties Mackey, loses Lorenz. See RESULTS_V7.md. Frozen remains
-default; perturbation is opt-in. 11 tests.)**
+**Status: v0.6.0 2026-12-19 (ReservoirEnsemble: 4 members sharing
+theta, lambda-selected readouts, mean prediction. Fresh-seed
+confirmatory vs single+fixed-lambda: frozen Lorenz 0.899x/NARMA
+0.825x/Mackey 0.235x/memory 0.881x, evo Lorenz 0.726x/NARMA
+0.838x/memory 0.726x, 0 catastrophes, 4x compute. See
+RESULTS_V14.md. v0.5.0 perturbation learning below. 12 tests.)**
 
 ## Architecture
 

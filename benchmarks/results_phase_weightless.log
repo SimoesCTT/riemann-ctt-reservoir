@@ -1,0 +1,200 @@
+run narma seed 233
+run memory seed 233
+run mackey seed 233
+run lorenz seed 233
+ALPHA mackey 233 1
+ALPHA narma 233 -1
+SELM phase_sel_es mackey 233 15
+POOL mackey 233 alive 251 of 263
+ALPHA memory 233 0.5
+ALPHA lorenz 233 0.5
+SELM phase_sel_es lorenz 233 31
+POOL lorenz 233 alive 251 of 263
+SELM phase_sel_es narma 233 28
+POOL narma 233 alive 251 of 263
+SELM phase_sel_es memory 233 31
+POOL memory 233 alive 251 of 263
+SELM phase_pool_sel_es narma 233 32
+run narma seed 234
+SELM phase_pool_sel_es lorenz 233 31
+run mackey seed 234
+ALPHA narma 234 -0.5
+SELM phase_pool_sel_es mackey 233 13
+run lorenz seed 234
+ALPHA mackey 234 1.5
+SELM phase_sel_es mackey 234 23
+POOL mackey 234 alive 251 of 263
+SELM phase_sel_es narma 234 25
+POOL narma 234 alive 251 of 263
+SELM phase_pool_sel_es mackey 234 4
+run memory seed 234
+ALPHA lorenz 234 0
+SELM phase_sel_es lorenz 234 24
+POOL lorenz 234 alive 251 of 263
+SELM phase_pool_sel_es memory 233 22
+run narma seed 235
+ALPHA memory 234 1
+SELM phase_pool_sel_es narma 234 27
+run mackey seed 235
+ALPHA narma 235 -0.5
+SELM phase_sel_es memory 234 32
+POOL memory 234 alive 251 of 263
+ALPHA mackey 235 0
+SELM phase_sel_es narma 235 24
+POOL narma 235 alive 251 of 263
+SELM phase_sel_es mackey 235 32
+POOL mackey 235 alive 251 of 263
+SELM phase_pool_sel_es lorenz 234 29
+run lorenz seed 235
+ALPHA lorenz 235 0
+SELM phase_pool_sel_es mackey 235 3
+run memory seed 235
+SELM phase_sel_es lorenz 235 32
+POOL lorenz 235 alive 251 of 263
+SELM phase_pool_sel_es narma 235 32
+run narma seed 236
+ALPHA memory 235 0.5
+ALPHA narma 236 -0.5
+SELM phase_sel_es memory 235 25
+POOL memory 235 alive 251 of 263
+SELM phase_sel_es narma 236 30
+POOL narma 236 alive 251 of 263
+SELM phase_pool_sel_es lorenz 235 32
+run mackey seed 236
+ALPHA mackey 236 0
+SELM phase_pool_sel_es memory 234 30
+run lorenz seed 236
+SELM phase_sel_es mackey 236 25
+POOL mackey 236 alive 251 of 263
+SELM phase_pool_sel_es narma 236 30
+run memory seed 236
+ALPHA lorenz 236 1
+ALPHA memory 236 0
+SELM phase_sel_es lorenz 236 30
+POOL lorenz 236 alive 251 of 263
+SELM phase_pool_sel_es mackey 236 15
+run narma seed 237
+SELM phase_sel_es memory 236 29
+POOL memory 236 alive 251 of 263
+ALPHA narma 237 -1
+SELM phase_sel_es narma 237 23
+POOL narma 237 alive 251 of 263
+SELM phase_pool_sel_es memory 235 30
+run mackey seed 237
+SELM phase_pool_sel_es lorenz 236 31
+run lorenz seed 237
+ALPHA mackey 237 -1
+ALPHA lorenz 237 0.5
+SELM phase_sel_es mackey 237 1
+POOL mackey 237 alive 251 of 263
+SELM phase_sel_es lorenz 237 20
+POOL lorenz 237 alive 251 of 263
+SELM phase_pool_sel_es narma 237 30
+run memory seed 237
+SELM phase_pool_sel_es mackey 237 2
+run narma seed 238
+ALPHA narma 238 0
+ALPHA memory 237 0.5
+SELM phase_pool_sel_es lorenz 237 32
+run mackey seed 238
+SELM phase_sel_es narma 238 21
+POOL narma 238 alive 251 of 263
+SELM phase_sel_es memory 237 32
+POOL memory 237 alive 251 of 263
+ALPHA mackey 238 1
+SELM phase_sel_es mackey 238 6
+POOL mackey 238 alive 251 of 263
+SELM phase_pool_sel_es mackey 238 3
+run lorenz seed 238
+SELM phase_pool_sel_es narma 238 32
+run memory seed 238
+SELM phase_pool_sel_es memory 236 32
+run narma seed 239
+ALPHA lorenz 238 1
+ALPHA memory 238 1
+SELM phase_sel_es lorenz 238 32
+POOL lorenz 238 alive 251 of 263
+ALPHA narma 239 -1
+SELM phase_sel_es memory 238 30
+POOL memory 238 alive 251 of 263
+SELM phase_sel_es narma 239 29
+POOL narma 239 alive 251 of 263
+SELM phase_pool_sel_es lorenz 238 32
+run mackey seed 239
+ALPHA mackey 239 -2
+SELM phase_sel_es mackey 239 30
+POOL mackey 239 alive 251 of 263
+SELM phase_pool_sel_es narma 239 32
+run lorenz seed 239
+ALPHA lorenz 239 1
+SELM phase_pool_sel_es mackey 239 9
+run memory seed 239
+SELM phase_sel_es lorenz 239 17
+POOL lorenz 239 alive 251 of 263
+SELM phase_pool_sel_es memory 237 31
+run narma seed 240
+ALPHA memory 239 0.5
+ALPHA narma 240 -1
+SELM phase_sel_es narma 240 6
+POOL narma 240 alive 251 of 263
+SELM phase_pool_sel_es narma 240 26
+run mackey seed 240
+ALPHA mackey 240 -1.5
+SELM phase_sel_es mackey 240 30
+POOL mackey 240 alive 251 of 263
+SELM phase_pool_sel_es memory 238 32
+run lorenz seed 240
+SELM phase_pool_sel_es mackey 240 2
+run memory seed 240
+SELM phase_sel_es memory 239 30
+POOL memory 239 alive 251 of 263
+ALPHA memory 240 0.5
+SELM phase_sel_es memory 240 27
+POOL memory 240 alive 251 of 263
+ALPHA lorenz 240 0
+SELM phase_sel_es lorenz 240 27
+POOL lorenz 240 alive 251 of 263
+SELM phase_pool_sel_es lorenz 239 32
+run narma seed 241
+ALPHA narma 241 -0.5
+SELM phase_sel_es narma 241 20
+POOL narma 241 alive 251 of 263
+SELM phase_pool_sel_es memory 240 22
+run mackey seed 241
+ALPHA mackey 241 -1
+SELM phase_sel_es mackey 241 10
+POOL mackey 241 alive 251 of 263
+SELM phase_pool_sel_es mackey 241 7
+run lorenz seed 241
+ALPHA lorenz 241 0.5
+SELM phase_sel_es lorenz 241 8
+POOL lorenz 241 alive 251 of 263
+SELM phase_pool_sel_es memory 239 28
+run memory seed 241
+ALPHA memory 241 1
+SELM phase_pool_sel_es narma 241 32
+run narma seed 242
+SELM phase_sel_es memory 241 30
+SELM phase_pool_sel_es lorenz 240 30
+run mackey seed 242
+POOL memory 241 alive 251 of 263
+ALPHA mackey 242 0.5
+SELM phase_sel_es mackey 242 27
+POOL mackey 242 alive 251 of 263
+ALPHA narma 242 -0.5
+SELM phase_sel_es narma 242 26
+POOL narma 242 alive 251 of 263
+SELM phase_pool_sel_es mackey 242 6
+run lorenz seed 242
+SELM phase_pool_sel_es narma 242 32
+run memory seed 242
+ALPHA memory 242 1
+SELM phase_pool_sel_es lorenz 241 29
+SELM phase_sel_es memory 242 30
+POOL memory 242 alive 251 of 263
+ALPHA lorenz 242 0
+SELM phase_pool_sel_es memory 241 20
+SELM phase_sel_es lorenz 242 30
+POOL lorenz 242 alive 251 of 263
+SELM phase_pool_sel_es memory 242 32
+SELM phase_pool_sel_es lorenz 242 30

@@ -1,0 +1,14 @@
+SMOKE lorenz999 single_fixed test=0.638089 lambda=0.001000
+SMOKE lorenz999 lamsel test=0.694242 lambda=0.010000
+SMOKE lorenz999 ens4 test=0.615711 lambda=0.001000
+SMOKE lorenz999 ens4_lamsel test=0.627070 lambda=0.010000
+SMOKE lorenz999 ens4_median test=0.620117 lambda=0.001000
+SMOKE lorenz999 ens4_lamsel_median test=0.625565 lambda=0.010000
+SMOKE narma999 single_fixed test=0.235132 lambda=0.001000
+SMOKE narma999 lamsel test=0.208019 lambda=0.000001
+SMOKE narma999 ens4 test=0.228999 lambda=0.001000
+SMOKE narma999 ens4_lamsel test=0.184966 lambda=0.000001
+SMOKE narma999 ens4_median test=0.230006 lambda=0.001000
+SMOKE narma999 ens4_lamsel_median test=0.185846 lambda=0.000001
+SMOKE feature_dim=528
+SMOKE identity single_fixed=0.638089

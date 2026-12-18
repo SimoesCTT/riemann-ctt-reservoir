@@ -1,0 +1,13 @@
+run lorenz ["frozen"] wall 10.123472696s
+run lorenz ["evo11"] wall 195.901431653s
+run lorenz ["cma"] wall 195.791783959s
+run lorenz ["evo_ro"] wall 234.316356581s
+run lorenz ["cma_ro"] wall 228.538960437s
+run lorenz ["evo11"] wall 195.639624164s
+run lorenz ["cma"] wall 197.594706558s
+run lorenz ["evo_ro"] wall 243.374844802s
+run lorenz ["cma_ro"] wall 242.367144216s
+run lorenz ["evo11"] wall 93.039872601s
+run lorenz ["cma"] wall 115.52370886s
+run lorenz ["evo_ro"] wall 114.598792068s
+run lorenz ["cma_ro"] wall 159.498809994s

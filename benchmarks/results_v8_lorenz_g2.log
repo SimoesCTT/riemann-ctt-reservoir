@@ -1,0 +1,1 @@
+run lorenz ["evo_cv4", "cma_cv4"] wall 1358.999166255s

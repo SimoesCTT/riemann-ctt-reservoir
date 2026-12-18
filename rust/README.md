@@ -10,6 +10,15 @@ stretching, divergence-free projection, exact diffusion, 2/3
 dealiasing, hard state bound. Only a linear ridge readout trains —
 convex, fast, on-device, no cloud.
 
+## Measured results v0.6.0 (ensemble + lambda-selected readout, RESULTS_V14)
+`ReservoirEnsemble`: 4 reservoirs sharing config/theta, each readout
+lambda by validation tail, mean prediction. Fresh-seed confirmatory
+vs single + fixed lambda=1e-3: frozen Lorenz 0.569 vs 0.632 (0.899x,
+wins 19/20), NARMA 0.216 vs 0.262, Mackey 0.016 vs 0.067, memory
+0.381 vs 0.432; evo theta Lorenz 0.310 vs 0.426 (0.726x), NARMA
+0.149 vs 0.177, memory 0.057 vs 0.079; 0 catastrophes. Cost 4x
+compute. Lambda selection alone is not recommended (Lorenz tail).
+
 ## Measured results v0.5.0 (perturbation learning, RESULTS_V7)
 Phase dropped, theta=53 freq/global, direct full-reservoir 121 evals,
 10 fresh seeds: (1+1)-ES 0.161/0.034/0.547/0.080, CMA-ES

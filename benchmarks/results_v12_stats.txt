@@ -1,0 +1,26 @@
+== stage frozen ==
+-- lorenz (n=20) --
+single_fixed   mean=0.6278 med=0.6267 max=0.6894 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.6397 med=0.6653 max=0.8540 cat=0/20 wins_vs_base=7/20 p=0.2632 mean_ratio=1.0191
+ens4           mean=0.6130 med=0.6275 max=0.6923 cat=0/20 wins_vs_base=15/20 p=0.0414 mean_ratio=0.9765
+ens4_lamsel    mean=0.5692 med=0.5737 max=0.6900 cat=0/20 wins_vs_base=18/20 p=0.0004 mean_ratio=0.9067
+   lamsel chosen lambdas: {1e-06: 9, 1e-05: 1, 0.0001: 2, 0.001: 5, 0.01: 3}
+-- mackey (n=20) --
+single_fixed   mean=0.0668 med=0.0694 max=0.0975 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.0216 med=0.0217 max=0.0338 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.3240
+ens4           mean=0.0605 med=0.0592 max=0.0796 cat=0/20 wins_vs_base=13/20 p=0.2632 mean_ratio=0.9060
+ens4_lamsel    mean=0.0168 med=0.0161 max=0.0266 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.2519
+   lamsel chosen lambdas: {1e-06: 20}
+-- memory (n=20) --
+single_fixed   mean=0.4261 med=0.4227 max=0.4668 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.3864 med=0.3824 max=0.4206 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.9067
+ens4           mean=0.4223 med=0.4187 max=0.4582 cat=0/20 wins_vs_base=14/20 p=0.1153 mean_ratio=0.9909
+ens4_lamsel    mean=0.3788 med=0.3737 max=0.4099 cat=0/20 wins_vs_base=20/20 p=0.0000 mean_ratio=0.8889
+   lamsel chosen lambdas: {1e-06: 20}
+-- narma (n=20) --
+single_fixed   mean=0.2605 med=0.2455 max=0.5211 cat=0/20 wins_vs_base=0/20 p=0.0000 mean_ratio=1.0000
+lamsel         mean=0.2352 med=0.2131 max=0.5821 cat=0/20 wins_vs_base=18/20 p=0.0004 mean_ratio=0.9032
+ens4           mean=0.2538 med=0.2384 max=0.4990 cat=0/20 wins_vs_base=19/20 p=0.0000 mean_ratio=0.9744
+ens4_lamsel    mean=0.2194 med=0.2009 max=0.5261 cat=0/20 wins_vs_base=19/20 p=0.0000 mean_ratio=0.8425
+   lamsel chosen lambdas: {1e-06: 10, 1e-05: 8, 0.0001: 1, 0.001: 1}
+GATE A ens4_lamsel: FAIL {'lorenz_mean<=0.95x': True, 'lorenz_median<=base': True, 'lorenz_max<=base': False, 'lorenz_wins>=12': True, 'no_catastrophes': True, 'other_means<=1.05x': True}

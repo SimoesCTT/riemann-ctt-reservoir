@@ -1,0 +1,65 @@
+
+== lorenz (test NRMSE) ==
+variant	n	mean	median	max	cat>1	plain_val_mean
+frozen	10	0.6219	0.6123	0.7659	0	0.7024
+evo11	10	0.3466	0.2931	0.6308	0	0.3762
+evo_cv4	10	0.3536	0.3124	0.6376	0	0.3795
+cma	10	0.4211	0.4198	0.6395	0	0.4792
+cma_cv4	10	0.3832	0.3712	0.6098	0	0.4640
+
+== memory (test NRMSE) ==
+variant	n	mean	median	max	cat>1	plain_val_mean
+evo11	4	0.0838	0.0829	0.1091	0	0.0844
+evo_cv4	4	0.0836	0.0830	0.1129	0	0.0880
+
+== narma (test NRMSE) ==
+variant	n	mean	median	max	cat>1	plain_val_mean
+evo11	4	0.2258	0.1798	0.3850	0	0.1760
+evo_cv4	4	0.2233	0.1826	0.3635	0	0.1882
+
+paired wins (first beats second, lower test NRMSE)
+evo_ms5 vs evo11	lorenz: -	memory: -	narma: -
+evo_cv4 vs evo11	lorenz: 4/10 p=0.7539	memory: 2/4 p=1	narma: 1/4 p=0.625
+cma_ms5 vs cma	lorenz: -	memory: -	narma: -
+cma_cv4 vs cma	lorenz: 7/10 p=0.3438	memory: -	narma: -
+evo_cv4 vs evo_ms5	lorenz: -	memory: -	narma: -
+cma_cv4 vs cma_ms5	lorenz: -	memory: -	narma: -
+cma vs evo11	lorenz: 2/10 p=0.1094	memory: -	narma: -
+cma_cv4 vs evo_cv4	lorenz: 3/10 p=0.3438	memory: -	narma: -
+evo11 vs frozen	lorenz: 9/10 p=0.02148	memory: -	narma: -
+evo_cv4 vs frozen	lorenz: 10/10 p=0.001953	memory: -	narma: -
+cma vs frozen	lorenz: 10/10 p=0.001953	memory: -	narma: -
+cma_cv4 vs frozen	lorenz: 10/10 p=0.001953	memory: -	narma: -
+
+per-seed Lorenz test NRMSE
+seed	frozen	evo11	evo_cv4	cma	cma_cv4
+161	0.6048	0.1944	0.1978	0.4369	0.3209
+162	0.5669	0.1894	0.1754	0.2259	0.2860
+163	0.7659	0.5520	0.6376	0.6395	0.6098
+164	0.6236	0.4539	0.4439	0.3608	0.3918
+165	0.5983	0.3269	0.2839	0.3634	0.3973
+166	0.6860	0.4955	0.5101	0.5401	0.5355
+167	0.5617	0.2178	0.3409	0.4151	0.3743
+168	0.6197	0.2593	0.2709	0.4836	0.3681
+169	0.5671	0.1455	0.1972	0.3211	0.2145
+170	0.6250	0.6308	0.4786	0.4245	0.3338
+
+per-seed Lorenz plain val NRMSE (selected theta)
+seed	frozen	evo11	evo_cv4	cma	cma_cv4
+161	0.6408	0.1808	0.2100	0.3609	0.3220
+162	0.6230	0.2239	0.2188	0.4259	0.3787
+163	0.6200	0.4381	0.2875	0.4586	0.4976
+164	0.7988	0.6315	0.6279	0.5015	0.5794
+165	0.7012	0.2641	0.2860	0.4244	0.4743
+166	0.9143	0.6464	0.6480	0.7193	0.6966
+167	0.6405	0.2720	0.4027	0.4634	0.4275
+168	0.5394	0.1885	0.2374	0.4300	0.3747
+169	0.7529	0.2048	0.2429	0.4421	0.3423
+170	0.7933	0.7119	0.6338	0.5662	0.5468
+
+criteria check (Lorenz)
+evo_cv4 vs evo11: cat 0 (base 0), mean 0.3536 vs 0.3466 (1.020x), median 0.3124 vs 0.2931 (1.066x), max 0.6376 vs 0.6308, supported_conditions=False
+cma_cv4 vs cma: cat 0 (base 0), mean 0.3832 vs 0.4211 (0.910x), median 0.3712 vs 0.4198 (0.884x), max 0.6098 vs 0.6395, supported_conditions=True
+winner (lowest Lorenz mean): evo_cv4, matched baseline: evo11
+sanity narma: winner mean 0.2233 vs base 0.2258 (0.989x), median 0.1826 vs 0.1798, cat 0, pass=True
+sanity memory: winner mean 0.0836 vs base 0.0838 (0.997x), median 0.0830 vs 0.0829, cat 0, pass=True

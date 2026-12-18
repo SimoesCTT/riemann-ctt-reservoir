@@ -1,0 +1,6 @@
+run narma ["evo11"] wall 271.060356939s
+run narma ["evo_ro"] wall 229.166062206s
+run narma ["evo11"] wall 184.656318997s
+run narma ["evo_ro"] wall 230.095516647s
+run narma ["evo11"] wall 84.840820559s
+run narma ["evo_ro"] wall 102.043901345s

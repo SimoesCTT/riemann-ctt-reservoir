@@ -1,0 +1,47 @@
+frozen   n=10 mean=0.6225 median=0.6314 max=0.7077 cat=0 plainval_mean=0.6301
+evo11    n=10 mean=0.3488 median=0.3030 max=0.6627 cat=0 plainval_mean=0.3233
+evo_ro   n=10 mean=0.3092 median=0.3048 max=0.4467 cat=0 plainval_mean=0.2941
+cma      n=10 mean=0.4123 median=0.4159 max=0.5877 cat=0 plainval_mean=0.3835
+cma_ro   n=10 mean=0.4328 median=0.4491 max=0.5131 cat=0 plainval_mean=0.4356
+evo_ro vs evo11: wins 5/10 p=1.000 mean_diff=-0.0397
+cma_ro vs cma: wins 7/10 p=0.344 mean_diff=+0.0205
+evo11 vs frozen: wins 10/10 p=0.002 mean_diff=-0.2737
+evo_ro vs frozen: wins 10/10 p=0.002 mean_diff=-0.3133
+cma vs evo11: wins 3/10 p=0.344 mean_diff=+0.0634
+seed  frozen   evo11  evo_ro     cma  cma_ro
+213   0.664   0.221   0.292   0.223   0.498
+214   0.658   0.366   0.264   0.488   0.475
+215   0.553   0.416   0.235   0.364   0.335
+216   0.545   0.221   0.284   0.359   0.467
+217   0.596   0.251   0.360   0.517   0.416
+218   0.708   0.663   0.447   0.546   0.508
+219   0.566   0.336   0.366   0.400   0.388
+220   0.661   0.503   0.366   0.588   0.513
+221   0.605   0.270   0.160   0.206   0.297
+222   0.669   0.241   0.317   0.432   0.431
+narma evo11: mean=0.1806 median=0.1672 max=0.2924 cat=0
+narma evo_ro: mean=0.1834 median=0.1796 max=0.2439 cat=0
+narma evo_ro wins 4/10 ratio_mean=1.015
+narma 223 0.292 0.244
+narma 224 0.152 0.161
+narma 225 0.158 0.175
+narma 226 0.185 0.179
+narma 227 0.159 0.153
+narma 228 0.16 0.18
+narma 229 0.19 0.198
+narma 230 0.164 0.189
+narma 231 0.17 0.166
+narma 232 0.176 0.189
+memory evo11: mean=0.0732 median=0.0763 max=0.0871 cat=0
+memory evo_ro: mean=0.0889 median=0.0879 max=0.1133 cat=0
+memory evo_ro wins 1/10 ratio_mean=1.214
+memory 223 0.078 0.107
+memory 224 0.087 0.089
+memory 225 0.06 0.075
+memory 226 0.079 0.113
+memory 227 0.068 0.087
+memory 228 0.059 0.08
+memory 229 0.079 0.066
+memory 230 0.076 0.095
+memory 231 0.077 0.088
+memory 232 0.07 0.088

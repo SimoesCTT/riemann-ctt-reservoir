@@ -1,0 +1,6 @@
+V11 frozen single_fixed narma 379 NaN 0.001000
+V11 frozen lamsel narma 379 NaN 0.000001
+V11 frozen ens4 narma 379 NaN 0.001000
+V11 frozen ens4_lamsel narma 379 NaN 0.000001
+V11 frozen ens4_median narma 379 NaN 0.001000
+V11 frozen ens4_lamsel_median narma 379 NaN 0.000001

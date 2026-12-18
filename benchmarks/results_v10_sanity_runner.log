@@ -1,0 +1,27 @@
+run evo11 narma 223-226 2026-12-18T13:11:54+00:00
+run evo_ro narma 223-226 2026-12-18T13:16:25+00:00
+run evo11 narma 227-230 2026-12-18T13:20:14+00:00
+run evo_ro narma 227-230 2026-12-18T13:23:19+00:00
+run evo11 narma 231-232 2026-12-18T13:27:09+00:00
+run evo_ro narma 231-232 2026-12-18T13:28:34+00:00
+run evo11 memory 223-226 2026-12-18T13:30:16+00:00
+run evo_ro memory 223-226 2026-12-18T13:33:22+00:00
+run evo11 memory 227-230 2026-12-18T13:37:05+00:00
+skip evo11 narma 223-226
+skip evo_ro narma 223-226
+skip evo11 narma 227-230
+skip evo_ro narma 227-230
+skip evo11 narma 231-232
+skip evo_ro narma 231-232
+skip evo11 memory 223-226
+skip evo_ro memory 223-226
+run evo11 memory 227-230 2026-12-18T13:38:43+00:00
+run evo_ro memory 227-230 2026-12-18T13:42:13+00:00
+run evo11 memory 231-232 2026-12-18T13:47:48+00:00
+run evo_ro memory 231-232 2026-12-18T13:50:08+00:00
+DONE sanity evo_ro evo11 2026-12-18T13:52:27+00:00
+  50 benchmarks/results_v10_lorenz.txt
+  20 benchmarks/results_v10_memory.txt
+  20 benchmarks/results_v10_narma.txt
+  21 benchmarks/results_v10_stats.txt
+ 111 total

@@ -1,0 +1,4 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running `rust/target/release/examples/bench_v11 smoke`
+smoke lorenz wall 4.971745084s
+smoke narma wall 4.975195132s

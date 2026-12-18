@@ -1,0 +1,4 @@
+   Compiling riemann-ctt-reservoir v0.5.0 (/home/hatch/workspace/riemann-ctt-reservoir/rust)
+    Finished `release` profile [optimized] target(s) in 9.53s
+     Running `rust/target/release/examples/bench_v14_diag run narma 379 380`
+frozen narma 379..380 wall 4.960270976s

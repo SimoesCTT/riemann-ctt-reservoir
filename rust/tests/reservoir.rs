@@ -264,3 +264,37 @@ fn v7_cma_es_optimises_and_field_golden() {
     assert!((s - 13.771204988864).abs() < 1e-9, "sum {s}");
     assert!((sq - 28.488219999551).abs() < 1e-9, "sumsq {sq}");
 }
+
+
+#[test]
+fn v14_ensemble_lamsel() {
+    let (u, y) = narma10(999, 3200);
+    let cfg = Config { seed: 999, ..Default::default() };
+    let mut ens = ReservoirEnsemble::fit(1, &cfg, &u[..2200], &y[..2200], 200);
+    assert_eq!(ens.member_count(), 4);
+    let grid = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0];
+    assert!(ens.lambdas().iter().all(|l| grid.contains(l)));
+    // step() continues from end of training series (bench protocol):
+    // member-1 lambda matches the V14 smoke lamsel choice on NARMA.
+    let pred: Vec<f64> = u[2200..].iter().map(|x| ens.step(x)).collect();
+    assert_eq!(pred.len(), 1000);
+    assert!(pred.iter().all(|v| v.is_finite()));
+    let yt = &y[2200..];
+    let mean = yt.iter().sum::<f64>() / yt.len() as f64;
+    let std = (yt.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / yt.len() as f64).sqrt();
+    let nrmse = (pred.iter().zip(yt).map(|(p, t)| (p - t).powi(2)).sum::<f64>()
+        / yt.len() as f64).sqrt() / std;
+    assert!(nrmse < 0.30, "ensemble narma nrmse {nrmse}");
+    // Determinism: refit gives identical predictions.
+    let mut ens2 = ReservoirEnsemble::fit(1, &cfg, &u[..2200], &y[..2200], 200);
+    let pred2: Vec<f64> = u[2200..].iter().map(|x| ens2.step(x)).collect();
+    assert_eq!(pred, pred2);
+    // predict_series resets and honours washout; consistent with step.
+    let series = ens.predict_series(&u[..500], 200);
+    assert_eq!(series.len(), 300);
+    ens.reset();
+    let manual: Vec<f64> = u[..500].iter().enumerate()
+        .filter_map(|(t, x)| { let p = ens.step(x); if t >= 200 { Some(p) } else { None } })
+        .collect();
+    assert_eq!(series, manual);
+}
