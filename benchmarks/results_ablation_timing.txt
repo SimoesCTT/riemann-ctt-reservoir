@@ -1,0 +1,13 @@
+TIMING single_fixed dim=528 median_secs=1.573
+TIMING single_lamsel dim=528 median_secs=1.920
+TIMING ens4_lamsel dim=528x4 median_secs=8.271
+TIMING bigger_lamsel n_osc=96 grid=6 substeps=1 dim=720 median_secs=2.996 ratio_vs_ens=0.362
+TIMING bigger_lamsel n_osc=128 grid=6 substeps=1 dim=848 median_secs=5.612 ratio_vs_ens=0.679
+TIMING bigger_lamsel n_osc=96 grid=7 substeps=1 dim=720 median_secs=4.206 ratio_vs_ens=0.509
+TIMING bigger_lamsel n_osc=128 grid=7 substeps=1 dim=848 median_secs=4.977 ratio_vs_ens=0.602
+TIMING bigger_lamsel n_osc=96 grid=8 substeps=1 dim=720 median_secs=5.210 ratio_vs_ens=0.630
+TIMING bigger_lamsel n_osc=128 grid=8 substeps=1 dim=848 median_secs=10.006 ratio_vs_ens=1.210
+TIMING bigger_lamsel n_osc=128 grid=9 substeps=1 dim=848 median_secs=11.516 ratio_vs_ens=1.392
+TIMING bigger_lamsel n_osc=128 grid=10 substeps=1 dim=848 median_secs=10.199 ratio_vs_ens=1.233
+TIMING bigger_lamsel n_osc=128 grid=6 substeps=2 dim=848 median_secs=5.700 ratio_vs_ens=0.689
+TIMING bigger_lamsel n_osc=128 grid=8 substeps=2 dim=848 median_secs=9.519 ratio_vs_ens=1.151
