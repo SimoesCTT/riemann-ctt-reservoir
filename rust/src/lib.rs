@@ -289,6 +289,68 @@ impl SpectralField {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode { Full, OscOnly, FieldOnly }
 
+/// Accuracy/compute setting for [`AccuracyModel`].
+///
+/// `Single` is the default: one reservoir with the fixed
+/// `lambda = 1e-3` readout used as the cheap baseline in the v0.6.0
+/// confirmatory comparison. `Ensemble` is an explicit opt-in: four
+/// reservoirs with validation-tail lambda-selected readouts and mean
+/// prediction, exactly as shipped in v0.6.0 as
+/// [`ReservoirEnsemble`].
+///
+/// The ensemble is not a free accuracy upgrade. It costs roughly
+/// four times the reservoir/readout compute and memory. In the
+/// fresh-seed v0.6.0 comparison it reduced mean error versus the
+/// single baseline by 10.1% on frozen Lorenz, 17.5% on NARMA,
+/// 76.5% on Mackey-Glass and 11.9% on memory; with learned theta
+/// the reductions were 27.4% on Lorenz, 16.2% on NARMA and 27.4%
+/// on memory. Those are measured task results, not a guarantee for
+/// every series. Choose `Ensemble` when a bad forecast costs more
+/// than the extra compute; otherwise keep the cheaper default.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AccuracyMode {
+    /// One reservoir, fixed-lambda readout, 1x compute. Default.
+    #[default]
+    Single,
+    /// Four reservoirs, lambda-selected readouts, mean prediction,
+    /// roughly 4x compute. Explicit opt-in only.
+    Ensemble,
+}
+
+impl AccuracyMode {
+    /// Number of reservoirs run by this mode.
+    pub fn member_count(self) -> usize {
+        match self {
+            AccuracyMode::Single => 1,
+            AccuracyMode::Ensemble => 4,
+        }
+    }
+
+    /// Relative reservoir/readout compute versus `Single`.
+    pub fn compute_multiplier(self) -> usize {
+        self.member_count()
+    }
+
+    /// Whether this is the opt-in four-reservoir mode.
+    pub fn is_ensemble(self) -> bool {
+        matches!(self, AccuracyMode::Ensemble)
+    }
+
+    /// Stable lowercase name for configuration files and logs.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AccuracyMode::Single => "single",
+            AccuracyMode::Ensemble => "ensemble",
+        }
+    }
+}
+
+/// Fixed ridge lambda used by the default single-reservoir mode.
+/// This is deliberately not validation-selected: lambda selection
+/// alone had Lorenz tail catastrophes in V11-V13, while the
+/// four-member ensemble is what tamed that tail in V14.
+pub const SINGLE_READOUT_LAMBDA: f64 = 1e-3;
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub n_osc: usize, pub grid: usize, pub alpha: f64, pub freq_kind: FreqKind,
@@ -305,6 +367,12 @@ pub struct Config {
     /// perturbation theta is frequency/global only. Kept for API
     /// compatibility.
     pub phase_offsets: Vec<f64>,
+    /// Accuracy/compute setting used by
+    /// `AccuracyModel::fit_configured`. Defaults to
+    /// `AccuracyMode::Single`; set to `AccuracyMode::Ensemble`
+    /// only when the roughly 4x compute cost is worth paying.
+    /// `Reservoir::new` itself always constructs one reservoir.
+    pub accuracy_mode: AccuracyMode,
 }
 impl Default for Config {
     /// v4 config: alpha 0.3, constant-Q=5, quadratic features, coh_stride=25
@@ -314,7 +382,8 @@ impl Default for Config {
         input_gain:1.0, forcing_gain:6.0, field_weight:1.0, seed:0,
         mode:Mode::Full, substeps:1, quad:true, q_factor:Some(5.0),
         f_lo:0.005, f_hi:0.40, coh_stride:25,
-        freq_log_offsets:Vec::new(), phase_offsets:Vec::new() } }
+        freq_log_offsets:Vec::new(), phase_offsets:Vec::new(),
+        accuracy_mode:AccuracyMode::Single } }
 }
 
 pub struct Reservoir {
@@ -547,6 +616,117 @@ impl ReservoirEnsemble {
     /// Reset, run a fresh series, return predictions from step
     /// `washout` onward.
     pub fn predict_series(&mut self, inputs: &[Vec<f64>], washout: usize) -> Vec<f64> {
+        self.reset();
+        inputs.iter().enumerate()
+            .filter_map(|(t, u)| {
+                let p = self.step(u);
+                if t >= washout { Some(p) } else { None }
+            }).collect()
+    }
+}
+
+/// Unified forecasting model with an explicit accuracy/compute
+/// setting.
+///
+/// The default is [`AccuracyMode::Single`]: one reservoir and a
+/// fixed-lambda readout. [`AccuracyMode::Ensemble`] must be chosen
+/// explicitly and runs the four-member v0.6.0 ensemble at roughly
+/// four times the compute. This makes the pricing/performance
+/// trade-off visible in customer-facing configuration instead of
+/// silently making every user pay for ensemble accuracy.
+pub struct AccuracyModel {
+    mode: AccuracyMode,
+    members: Vec<(Reservoir, RidgeReadout)>,
+    pub input_dim: usize,
+}
+
+impl AccuracyModel {
+    /// Fit with an explicitly chosen accuracy mode.
+    ///
+    /// `targets[t]` is the desired output at step `t`; the first
+    /// `washout` steps are discarded. Member state is left at the
+    /// end of the training series, so `step` continues seamlessly
+    /// into a following test series.
+    pub fn fit(input_dim: usize, cfg: &Config, inputs: &[Vec<f64>],
+               targets: &[f64], washout: usize,
+               mode: AccuracyMode) -> Self {
+        assert_eq!(inputs.len(), targets.len());
+        assert!(inputs.len() > washout + 100, "need > washout+100 training steps");
+        let members = match mode {
+            AccuracyMode::Single => {
+                let mut reservoir = Reservoir::new(input_dim, cfg.clone());
+                let feats = reservoir.run(inputs, washout);
+                let readout = RidgeReadout::fit_fixed(
+                    &feats, &targets[washout..], SINGLE_READOUT_LAMBDA);
+                vec![(reservoir, readout)]
+            }
+            AccuracyMode::Ensemble => {
+                // Identical construction to ReservoirEnsemble::fit:
+                // same member seeds and lambda-selected readouts, so
+                // opt-in predictions match v0.6.0 exactly.
+                (0..4u64).map(|k| {
+                    let mut c = cfg.clone();
+                    c.seed = cfg.seed + 10000 * k;
+                    let mut reservoir = Reservoir::new(input_dim, c);
+                    let feats = reservoir.run(inputs, washout);
+                    let readout = RidgeReadout::fit(&feats, &targets[washout..]);
+                    (reservoir, readout)
+                }).collect()
+            }
+        };
+        Self { mode, members, input_dim }
+    }
+
+    /// Fit the default cheap model: `AccuracyMode::Single`.
+    pub fn fit_default(input_dim: usize, cfg: &Config,
+                       inputs: &[Vec<f64>], targets: &[f64],
+                       washout: usize) -> Self {
+        Self::fit(input_dim, cfg, inputs, targets, washout,
+                  AccuracyMode::default())
+    }
+
+    /// Fit using `cfg.accuracy_mode`. A default `Config` therefore
+    /// gives the single-reservoir model; ensemble accuracy requires
+    /// setting `accuracy_mode: AccuracyMode::Ensemble` explicitly.
+    pub fn fit_configured(input_dim: usize, cfg: &Config,
+                          inputs: &[Vec<f64>], targets: &[f64],
+                          washout: usize) -> Self {
+        Self::fit(input_dim, cfg, inputs, targets, washout,
+                  cfg.accuracy_mode)
+    }
+
+    pub fn mode(&self) -> AccuracyMode { self.mode }
+    pub fn member_count(&self) -> usize { self.members.len() }
+
+    /// Relative reservoir/readout compute versus single mode.
+    pub fn compute_multiplier(&self) -> usize {
+        self.mode.compute_multiplier()
+    }
+
+    /// Readout lambda for each member: `[1e-3]` for single mode,
+    /// four validation-selected values for ensemble mode.
+    pub fn lambdas(&self) -> Vec<f64> {
+        self.members.iter().map(|(_, r)| r.lambda).collect()
+    }
+
+    pub fn reset(&mut self) {
+        for (reservoir, _) in self.members.iter_mut() { reservoir.reset(); }
+    }
+
+    /// Advance the model one step. Single mode returns its one
+    /// prediction; ensemble mode returns the four-member mean.
+    pub fn step(&mut self, u: &[f64]) -> f64 {
+        assert_eq!(u.len(), self.input_dim);
+        let sum: f64 = self.members.iter_mut()
+            .map(|(reservoir, readout)| readout.predict_one(&reservoir.step(u)))
+            .sum();
+        sum / self.members.len() as f64
+    }
+
+    /// Reset, run a fresh series, return predictions from step
+    /// `washout` onward.
+    pub fn predict_series(&mut self, inputs: &[Vec<f64>],
+                          washout: usize) -> Vec<f64> {
         self.reset();
         inputs.iter().enumerate()
             .filter_map(|(t, u)| {

@@ -298,3 +298,63 @@ fn v14_ensemble_lamsel() {
         .collect();
     assert_eq!(series, manual);
 }
+
+#[test]
+fn accuracy_mode_defaults_to_single() {
+    assert_eq!(AccuracyMode::default(), AccuracyMode::Single);
+    assert_eq!(Config::default().accuracy_mode, AccuracyMode::Single);
+    assert_eq!(AccuracyMode::Single.member_count(), 1);
+    assert_eq!(AccuracyMode::Single.compute_multiplier(), 1);
+    assert!(!AccuracyMode::Single.is_ensemble());
+    assert_eq!(AccuracyMode::Single.as_str(), "single");
+
+    let (u, y) = narma10(999, 3200);
+    let cfg = Config { seed: 999, ..Default::default() };
+    let mut model = AccuracyModel::fit_default(1, &cfg, &u[..2200], &y[..2200], 200);
+    assert_eq!(model.mode(), AccuracyMode::Single);
+    assert_eq!(model.member_count(), 1);
+    assert_eq!(model.compute_multiplier(), 1);
+    assert_eq!(model.lambdas(), vec![SINGLE_READOUT_LAMBDA]);
+
+    // Explicit Single and configured-default fits are the same model.
+    let mut explicit = AccuracyModel::fit(
+        1, &cfg, &u[..2200], &y[..2200], 200, AccuracyMode::Single);
+    let pred: Vec<f64> = u[2200..].iter().map(|x| model.step(x)).collect();
+    let explicit_pred: Vec<f64> = u[2200..].iter().map(|x| explicit.step(x)).collect();
+    assert_eq!(pred, explicit_pred);
+    assert!(pred.iter().all(|v| v.is_finite()));
+
+    let series = model.predict_series(&u[..500], 200);
+    assert_eq!(series.len(), 300);
+    assert!(series.iter().all(|v| v.is_finite()));
+}
+
+#[test]
+fn accuracy_mode_ensemble_is_opt_in_and_matches_v06() {
+    assert_eq!(AccuracyMode::Ensemble.member_count(), 4);
+    assert_eq!(AccuracyMode::Ensemble.compute_multiplier(), 4);
+    assert!(AccuracyMode::Ensemble.is_ensemble());
+    assert_eq!(AccuracyMode::Ensemble.as_str(), "ensemble");
+
+    let (u, y) = narma10(999, 3200);
+    // Ensemble happens only because the setting says so explicitly.
+    let cfg = Config {
+        seed: 999,
+        accuracy_mode: AccuracyMode::Ensemble,
+        ..Default::default()
+    };
+    let mut model = AccuracyModel::fit_configured(1, &cfg, &u[..2200], &y[..2200], 200);
+    assert_eq!(model.mode(), AccuracyMode::Ensemble);
+    assert_eq!(model.member_count(), 4);
+    assert_eq!(model.compute_multiplier(), 4);
+    let grid = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0];
+    assert!(model.lambdas().iter().all(|l| grid.contains(l)));
+
+    // Opt-in ensemble predictions are exactly the v0.6.0 ensemble's.
+    let mut direct = ReservoirEnsemble::fit(1, &cfg, &u[..2200], &y[..2200], 200);
+    assert_eq!(model.lambdas(), direct.lambdas());
+    let pred: Vec<f64> = u[2200..].iter().map(|x| model.step(x)).collect();
+    let direct_pred: Vec<f64> = u[2200..].iter().map(|x| direct.step(x)).collect();
+    assert_eq!(pred, direct_pred);
+    assert!(pred.iter().all(|v| v.is_finite()));
+}

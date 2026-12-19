@@ -9,12 +9,44 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.6.0 2026-12-19 (ReservoirEnsemble: 4 members sharing
-theta, lambda-selected readouts, mean prediction. Fresh-seed
+**Status: v0.7.0 2026-12-19 (AccuracyMode setting: Single is the
+default cheap model; the v0.6.0 four-member ReservoirEnsemble is
+explicit opt-in accuracy mode at roughly 4x compute. Fresh-seed
 confirmatory vs single+fixed-lambda: frozen Lorenz 0.899x/NARMA
 0.825x/Mackey 0.235x/memory 0.881x, evo Lorenz 0.726x/NARMA
-0.838x/memory 0.726x, 0 catastrophes, 4x compute. See
-RESULTS_V14.md. v0.5.0 perturbation learning below. 12 tests.)**
+0.838x/memory 0.726x, 0 catastrophes. See RESULTS_V14.md.
+14 tests.)**
+
+## Accuracy mode: single by default, ensemble opt-in
+
+Paying four times the compute for smaller errors is a pricing
+call, not something every user should be forced into. v0.7.0
+therefore exposes the trade-off as a setting:
+
+```rust
+use riemann_ctt_reservoir::{AccuracyMode, AccuracyModel, Config};
+
+// Default: one reservoir, fixed lambda=1e-3 readout, 1x compute.
+let mut model = AccuracyModel::fit_default(
+    1, &Config::default(), &inputs, &targets, 200);
+
+// Opt-in accuracy mode: four reservoirs, lambda-selected readouts,
+// mean prediction, roughly 4x compute/memory.
+let cfg = Config {
+    accuracy_mode: AccuracyMode::Ensemble,
+    ..Default::default()
+};
+let mut accurate = AccuracyModel::fit_configured(
+    1, &cfg, &inputs, &targets, 200);
+```
+
+Measured v0.6.0 mean-error reductions for ensemble versus the
+single baseline were task-dependent: frozen Lorenz 10.1%, NARMA
+17.5%, Mackey-Glass 76.5%, memory 11.9%; with learned theta,
+Lorenz 27.4%, NARMA 16.2%, memory 27.4%. Those are benchmark
+results, not a promise for every series. Keep `Single` unless a
+bad forecast costs more than the extra compute. Run
+`cargo run --release --example accuracy_mode` in `rust/`.
 
 ## Architecture
 

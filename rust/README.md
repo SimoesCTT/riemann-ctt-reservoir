@@ -10,6 +10,43 @@ stretching, divergence-free projection, exact diffusion, 2/3
 dealiasing, hard state bound. Only a linear ridge readout trains —
 convex, fast, on-device, no cloud.
 
+## Accuracy mode v0.7.0: single default, ensemble opt-in
+
+`AccuracyModel` makes the accuracy/compute trade-off explicit.
+`AccuracyMode::Single` is the default: one reservoir, fixed
+`lambda = 1e-3` readout, 1x compute. `AccuracyMode::Ensemble`
+must be selected explicitly: the v0.6.0 four reservoirs with
+validation-tail lambda-selected readouts and mean prediction, at
+roughly 4x reservoir/readout compute and memory.
+
+```rust
+use riemann_ctt_reservoir::{AccuracyMode, AccuracyModel, Config};
+
+// Cheap default.
+let mut model = AccuracyModel::fit_default(
+    1, &Config::default(), &inputs, &targets, 200);
+
+// Explicit accuracy mode, via config or AccuracyModel::fit(...,
+// AccuracyMode::Ensemble).
+let cfg = Config {
+    accuracy_mode: AccuracyMode::Ensemble,
+    ..Default::default()
+};
+let mut accurate = AccuracyModel::fit_configured(
+    1, &cfg, &inputs, &targets, 200);
+```
+
+Honest trade-off: in the v0.6.0 fresh-seed comparison, ensemble
+mean error versus single was 0.899x frozen Lorenz, 0.825x NARMA,
+0.235x Mackey-Glass and 0.881x memory; with learned theta it was
+0.726x Lorenz, 0.838x NARMA and 0.726x memory, with 0
+catastrophes. That is roughly 10-27% smaller error on Lorenz,
+NARMA and memory in those tests, and much larger on Mackey, for
+4x compute. It is task-dependent, not guaranteed. Customers who
+lose real money on a bad forecast can switch ensemble on;
+everyone else keeps the cheaper single reservoir. Example:
+`cargo run --release --example accuracy_mode`. 14 tests.
+
 ## Measured results v0.6.0 (ensemble + lambda-selected readout, RESULTS_V14)
 `ReservoirEnsemble`: 4 reservoirs sharing config/theta, each readout
 lambda by validation tail, mean prediction. Fresh-seed confirmatory
