@@ -1,5 +1,11 @@
 # Riemann-CTT Reservoir
 
+
+<!-- payhip-funnel -->
+> **▶ Get Riemann-CTT Reservoir ready to use:** [Buy on Payhip — instant download](https://payhip.com/b/6zHrs?utm_source=github&utm_medium=readme&utm_campaign=riemann-ctt-reservoir) · Support: amexsimoes@gmail.com
+> Prefer building from source? This repo has you covered — see the install/build docs below.
+<!-- /payhip-funnel -->
+
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
