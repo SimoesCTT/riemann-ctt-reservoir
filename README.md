@@ -94,9 +94,21 @@ python3 -m pytest tests -q             # or run test functions directly
 - If gamma does not beat the ablations, the zeros get dropped and the
   reservoir stands on its own. That is the deal.
 
-## Licence
+## Licence and pricing
+
+Two tiers — see `COMMERCIAL-LICENSING.md`:
+
+- **Research licence US$49.99** (Payhip, instant download):
+  individual non-commercial research/education only.
+- **Commercial licence, quote-first:** business/product/service
+  use, integration help fitting the reservoir to your series,
+  and author support, scoped in a written agreement. The value
+  is the forecast, not the download — email
+  **amexsimoes@gmail.com** (subject: `Riemann-CTT commercial
+  licence`) with company, use case and deployment count for a
+  flat-fee quote.
 
 Source-available licence in `LICENSE`: individual
 non-commercial research allowed; commercial use, redistribution (including
 Linux-distro packaging), and AI training/deployment require prior written
-permission.
+permission. No refunds.

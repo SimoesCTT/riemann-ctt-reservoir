@@ -104,8 +104,9 @@ frequencies, field maths) match, verified by golden tests.
 ## Licence
 
 Riemann-CTT Reservoir Source-Available Licence 1.0 (see `LICENSE`):
-individual non-commercial research allowed; commercial use,
-redistribution (including Linux-distro packaging), and AI
-training/deployment require prior written permission from
-Americo Simoes (SimoesCTT). Commercial licensing via
-https://payhip.com/SimoesCTT
+individual non-commercial research allowed (research tier US$49.99,
+https://payhip.com/b/6zHrs); commercial use, redistribution
+(including Linux-distro packaging), and AI training/deployment
+require a quote-first written commercial licence from Americo
+Simoes (SimoesCTT) — see `../COMMERCIAL-LICENSING.md`, quote
+requests to amexsimoes@gmail.com. No refunds.
