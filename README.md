@@ -9,12 +9,14 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.8.0 2026-12-19 (edge predictive-maintenance demo:
-synthetic motor, healthy-only training, anomaly alert 15.0 h
-before synthetic failure, 0 false alerts, Single and Ensemble.
-Synthetic, not field-validated. v0.7.0 AccuracyMode: Single
-default cheap model, four-member ensemble explicit opt-in at
-roughly 4x compute. 17 tests.)**
+**Status: v0.8.1 2026-12-19 (real-data bearing validation:
+NASA IMS run-to-failure lead 26-123 h on failed bearings, but
+a simple RMS threshold matches lead with fewer false episodes;
+Ensemble buys seed/drift stability, Single is seed-sensitive.
+CWRU load drift: Ensemble 0 false alerts, Single 6/12 runs.
+Temperature drift untested. See RESULTS_REAL_DATA.md.
+v0.8.0 synthetic edge demo; v0.7.0 AccuracyMode Single default,
+Ensemble opt-in ~4x compute. 17 tests.)**
 
 ## Accuracy mode: single by default, ensemble opt-in
 
@@ -84,6 +86,27 @@ validation. No real motor, sensor or failure data; the lead
 time is a property of the synthetic fault ramp, not a promise
 for any real machine. Commercial deployment means fitting and
 validating on your own telemetry — see `COMMERCIAL-LICENSING.md`.
+
+## Real-data validation v0.8.1 (IMS + CWRU, honest scorecard)
+
+Protocol written before results (`PROTOCOL_REAL_DATA.md`):
+NASA IMS run-to-failure (3 tests, 12 bearings, all scored)
+plus CWRU load/speed drift, Single vs Ensemble vs a log-RMS
+level-threshold baseline, seeds 7/42/123, no cherry-picking.
+Full tables in `RESULTS_REAL_DATA.md`; reproduce with
+`benchmarks/extract_real_bearing_features.py` +
+`cargo run --release --example real_data_benchmark`.
+
+Headline: failed IMS bearings alert 26-123 h before end of
+test in every mode, but non-failed bearings also alert
+(peer-channel contamination — detection without isolation),
+and the RMS baseline matches lead times with fewer false
+episodes. Ensemble's measured value is stability: identical
+59.3 h lead across seeds on IMS test3 where Single swings
+25.8-63.8 h, and 0 false alerts under CWRU load drift where
+Single false-alerts in 6/12 runs. Temperature drift is
+untested (IMS/CWRU have no temperature channel; FEMTO
+download unavailable). Lab data, not field validation.
 
 ## Architecture
 

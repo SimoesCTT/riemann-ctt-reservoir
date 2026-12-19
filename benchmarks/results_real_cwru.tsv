@@ -1,0 +1,113 @@
+series	failed	n	mode	seed	calib_rmse	threshold	first_alert_h	lead_h	episodes	early_episodes
+cwru_ball_0hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_ball_0hp	1	119	single	42	0.0484	0.2194	0.00	0.00	1	1
+cwru_ball_0hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_ball_0hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_ball_0hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_ball_0hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_ball_0hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_ball_1hp	1	118	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_ball_1hp	1	118	single	42	0.0484	0.2194	0.00	0.00	1	1
+cwru_ball_1hp	1	118	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_ball_1hp	1	118	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_ball_1hp	1	118	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_ball_1hp	1	118	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_ball_1hp	1	118	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_ball_2hp	1	118	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_ball_2hp	1	118	single	42	0.0484	0.2194	0.00	0.00	1	1
+cwru_ball_2hp	1	118	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_ball_2hp	1	118	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_ball_2hp	1	118	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_ball_2hp	1	118	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_ball_2hp	1	118	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_ball_3hp	1	118	single	7	0.0485	0.2073	0.00	0.00	6	4
+cwru_ball_3hp	1	118	single	42	0.0484	0.2194	0.00	0.00	1	1
+cwru_ball_3hp	1	118	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_ball_3hp	1	118	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_ball_3hp	1	118	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_ball_3hp	1	118	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_ball_3hp	1	118	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_inner_0hp	1	118	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_inner_0hp	1	118	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_inner_0hp	1	118	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_inner_0hp	1	118	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_inner_0hp	1	118	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_inner_0hp	1	118	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_inner_0hp	1	118	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_inner_1hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_inner_1hp	1	119	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_inner_1hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_inner_1hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_inner_1hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_inner_1hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_inner_1hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_inner_2hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_inner_2hp	1	119	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_inner_2hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_inner_2hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_inner_2hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_inner_2hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_inner_2hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_inner_3hp	1	120	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_inner_3hp	1	120	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_inner_3hp	1	120	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_inner_3hp	1	120	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_inner_3hp	1	120	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_inner_3hp	1	120	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_inner_3hp	1	120	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_normal_0hp	0	238	single	7	0.0485	0.2073			0	0
+cwru_normal_0hp	0	238	single	42	0.0484	0.2194			0	0
+cwru_normal_0hp	0	238	single	123	0.0482	0.2201			0	0
+cwru_normal_0hp	0	238	ensemble	7	0.0446	0.1948			0	0
+cwru_normal_0hp	0	238	ensemble	42	0.0444	0.1956			0	0
+cwru_normal_0hp	0	238	ensemble	123	0.0445	0.1952			0	0
+cwru_normal_0hp	0	238	baseline_rms	-	0.0431	-2.3372			0	0
+cwru_normal_1hp	0	472	single	7	0.0485	0.2073	0.00	0.01	1	1
+cwru_normal_1hp	0	472	single	42	0.0484	0.2194	0.00	0.01	1	1
+cwru_normal_1hp	0	472	single	123	0.0482	0.2201			0	0
+cwru_normal_1hp	0	472	ensemble	7	0.0446	0.1948			0	0
+cwru_normal_1hp	0	472	ensemble	42	0.0444	0.1956			0	0
+cwru_normal_1hp	0	472	ensemble	123	0.0445	0.1952			0	0
+cwru_normal_1hp	0	472	baseline_rms	-	0.0431	-2.3372			0	0
+cwru_normal_2hp	0	473	single	7	0.0485	0.2073	0.00	0.01	1	1
+cwru_normal_2hp	0	473	single	42	0.0484	0.2194	0.00	0.01	1	1
+cwru_normal_2hp	0	473	single	123	0.0482	0.2201			0	0
+cwru_normal_2hp	0	473	ensemble	7	0.0446	0.1948			0	0
+cwru_normal_2hp	0	473	ensemble	42	0.0444	0.1956			0	0
+cwru_normal_2hp	0	473	ensemble	123	0.0445	0.1952			0	0
+cwru_normal_2hp	0	473	baseline_rms	-	0.0431	-2.3372			0	0
+cwru_normal_3hp	0	474	single	7	0.0485	0.2073	0.00	0.01	1	1
+cwru_normal_3hp	0	474	single	42	0.0484	0.2194	0.00	0.01	1	1
+cwru_normal_3hp	0	474	single	123	0.0482	0.2201			0	0
+cwru_normal_3hp	0	474	ensemble	7	0.0446	0.1948			0	0
+cwru_normal_3hp	0	474	ensemble	42	0.0444	0.1956			0	0
+cwru_normal_3hp	0	474	ensemble	123	0.0445	0.1952			0	0
+cwru_normal_3hp	0	474	baseline_rms	-	0.0431	-2.3372			0	0
+cwru_outer_0hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_outer_0hp	1	119	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_outer_0hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_outer_0hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_outer_0hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_outer_0hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_outer_0hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_outer_1hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_outer_1hp	1	119	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_outer_1hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_outer_1hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_outer_1hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_outer_1hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_outer_1hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_outer_2hp	1	118	single	7	0.0485	0.2073	0.00	0.00	2	2
+cwru_outer_2hp	1	118	single	42	0.0484	0.2194	0.00	0.00	1	1
+cwru_outer_2hp	1	118	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_outer_2hp	1	118	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_outer_2hp	1	118	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_outer_2hp	1	118	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_outer_2hp	1	118	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
+cwru_outer_3hp	1	119	single	7	0.0485	0.2073	0.00	0.00	1	1
+cwru_outer_3hp	1	119	single	42	0.0484	0.2194	0.00	0.00	2	2
+cwru_outer_3hp	1	119	single	123	0.0482	0.2201	0.00	0.00	1	1
+cwru_outer_3hp	1	119	ensemble	7	0.0446	0.1948	0.00	0.00	1	1
+cwru_outer_3hp	1	119	ensemble	42	0.0444	0.1956	0.00	0.00	1	1
+cwru_outer_3hp	1	119	ensemble	123	0.0445	0.1952	0.00	0.00	1	1
+cwru_outer_3hp	1	119	baseline_rms	-	0.0431	-2.3372	0.00	0.00	1	1
