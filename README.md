@@ -9,13 +9,12 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.7.0 2026-12-19 (AccuracyMode setting: Single is the
-default cheap model; the v0.6.0 four-member ReservoirEnsemble is
-explicit opt-in accuracy mode at roughly 4x compute. Fresh-seed
-confirmatory vs single+fixed-lambda: frozen Lorenz 0.899x/NARMA
-0.825x/Mackey 0.235x/memory 0.881x, evo Lorenz 0.726x/NARMA
-0.838x/memory 0.726x, 0 catastrophes. See RESULTS_V14.md.
-14 tests.)**
+**Status: v0.8.0 2026-12-19 (edge predictive-maintenance demo:
+synthetic motor, healthy-only training, anomaly alert 15.0 h
+before synthetic failure, 0 false alerts, Single and Ensemble.
+Synthetic, not field-validated. v0.7.0 AccuracyMode: Single
+default cheap model, four-member ensemble explicit opt-in at
+roughly 4x compute. 17 tests.)**
 
 ## Accuracy mode: single by default, ensemble opt-in
 
@@ -47,6 +46,44 @@ Lorenz 27.4%, NARMA 16.2%, memory 27.4%. Those are benchmark
 results, not a promise for every series. Keep `Single` unless a
 bad forecast costs more than the extra compute. Run
 `cargo run --release --example accuracy_mode` in `rust/`.
+
+## Edge predictive-maintenance demo v0.8.0 (synthetic)
+
+What is this for, concretely? A forecasting/anomaly engine inside
+products: predictive maintenance, battery health, HVAC energy,
+water leak/flow anomaly, grid load, traffic flow, robot servo
+faults, drone motor anomaly, wearable rhythm anomaly, retail
+demand, fraud sequences — offline, on-device, cheap.
+
+The demo makes one application tangible. A synthetic motor is
+sampled once per minute (vibration mm/s, temperature C, current
+A, daily load cycle). The reservoir trains on healthy data only
+to predict vibration from temperature + current; the alert
+threshold is calibrated on held-out healthy data (mean + 6 sigma,
+12-minute persistence). A bearing fault then drifts in over
+20 hours: vibration rises beyond what temperature/current
+explain, the residual anomaly score crosses threshold, and the
+alert fires before the synthetic failure point.
+
+```sh
+cd rust && cargo run --release --example predictive_maintenance
+cargo run --release --example predictive_maintenance -- --seed 42 --csv scores.csv
+```
+
+Measured, seed 7: Single healthy RMSE 0.191 mm/s, threshold
+0.727 mm/s, 0 false alerts, alert minute 4799, lead time
+901 min (15.0 h) before synthetic failure at minute 5700.
+Ensemble: RMSE 0.187, threshold 0.704, 0 false alerts, same
+alert minute and lead time, at ~4x compute. Seeds 1/42/123/2026
+agree: 0 false alerts, lead time 900-903 min both modes. In
+this demo Single is enough; Ensemble earns its compute where a
+missed fault or bad forecast costs real money.
+
+Honest limit: synthetic deterministic data, NOT field
+validation. No real motor, sensor or failure data; the lead
+time is a property of the synthetic fault ramp, not a promise
+for any real machine. Commercial deployment means fitting and
+validating on your own telemetry — see `COMMERCIAL-LICENSING.md`.
 
 ## Architecture
 

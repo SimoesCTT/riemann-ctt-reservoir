@@ -45,7 +45,45 @@ NARMA and memory in those tests, and much larger on Mackey, for
 4x compute. It is task-dependent, not guaranteed. Customers who
 lose real money on a bad forecast can switch ensemble on;
 everyone else keeps the cheaper single reservoir. Example:
-`cargo run --release --example accuracy_mode`. 14 tests.
+`cargo run --release --example accuracy_mode`. 17 tests.
+
+## Edge predictive-maintenance demo v0.8.0 (synthetic)
+
+What is this for, concretely? A forecasting/anomaly engine inside
+products: predictive maintenance, battery health, HVAC energy,
+water leak/flow anomaly, grid load, traffic flow, robot servo
+faults, drone motor anomaly, wearable rhythm anomaly, retail
+demand, fraud sequences — offline, on-device, cheap.
+
+The demo makes one application tangible. A synthetic motor is
+sampled once per minute (vibration mm/s, temperature C, current
+A, daily load cycle). The reservoir trains on healthy data only
+to predict vibration from temperature + current; the alert
+threshold is calibrated on held-out healthy data (mean + 6 sigma,
+12-minute persistence). A bearing fault then drifts in over
+20 hours: vibration rises beyond what temperature/current
+explain, the residual anomaly score crosses threshold, and the
+alert fires before the synthetic failure point.
+
+```sh
+cargo run --release --example predictive_maintenance
+cargo run --release --example predictive_maintenance -- --seed 42 --csv scores.csv
+```
+
+Measured, seed 7: Single healthy RMSE 0.191 mm/s, threshold
+0.727 mm/s, 0 false alerts, alert minute 4799, lead time
+901 min (15.0 h) before synthetic failure at minute 5700.
+Ensemble: RMSE 0.187, threshold 0.704, 0 false alerts, same
+alert minute and lead time, at ~4x compute. Seeds 1/42/123/2026
+agree: 0 false alerts, lead time 900-903 min both modes. In
+this demo Single is enough; Ensemble earns its compute where a
+missed fault or bad forecast costs real money.
+
+Honest limit: synthetic deterministic data, NOT field
+validation. No real motor, sensor or failure data; the lead
+time is a property of the synthetic fault ramp, not a promise
+for any real machine. Commercial deployment means fitting and
+validating on your own telemetry — see `COMMERCIAL-LICENSING.md`.
 
 ## Measured results v0.6.0 (ensemble + lambda-selected readout, RESULTS_V14)
 `ReservoirEnsemble`: 4 reservoirs sharing config/theta, each readout

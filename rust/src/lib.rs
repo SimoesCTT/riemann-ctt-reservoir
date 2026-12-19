@@ -15,6 +15,8 @@
 
 use std::f64::consts::PI;
 
+pub mod predictive_maintenance;
+
 /// Imaginary parts gamma_n of the first 128 non-trivial Riemann zeta zeros.
 pub const GAMMA_ZEROS: [f64; 128] = [
     14.1347251417, 21.0220396388, 25.0108575801, 30.4248761259,
