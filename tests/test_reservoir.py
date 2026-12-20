@@ -146,3 +146,31 @@ def test_coh_stride():
     # Default stride reproduces v2 neighbour coherence exactly.
     c = CTTReservoir(2, seed=1, quad=True, coh_stride=1)
     assert np.allclose(fa, c.run(u))
+
+
+def test_regime_conditioned_steady_offset():
+    from ctt_reservoir import RegimeConditionedModel
+    rng = np.random.default_rng(11)
+    t = np.arange(1600)
+    regime = np.column_stack([np.sin(t / 37.0), np.cos(t / 53.0)])
+    monitored = np.column_stack([
+        0.8 * regime[:, 0] + 0.3 * regime[:, 1] ** 2,
+        -0.5 * regime[:, 1] + 0.2 * regime[:, 0] * regime[:, 1],
+    ]) + rng.normal(0, 0.01, (1600, 2))
+    model = RegimeConditionedModel(seed=0, washout=100).fit(
+        regime[:1000], monitored[:1000])
+    healthy = model.anomaly_scores(regime[1000:], monitored[1000:])
+    # Steady fault offset the regime does not explain.
+    fault = monitored[1000:] + np.array([0.6, -0.4])
+    fault_scores = model.anomaly_scores(regime[1000:], fault)
+    assert np.median(fault_scores) > 5 * np.median(healthy)
+    resid = model.residuals(regime[1000:], fault)
+    assert abs(np.median(resid[:, 0]) - 0.6) < 0.15
+    # Regime shift with the same healthy relation stays quiet.
+    regime2 = regime[1000:] * 1.4
+    monitored2 = np.column_stack([
+        0.8 * regime2[:, 0] + 0.3 * regime2[:, 1] ** 2,
+        -0.5 * regime2[:, 1] + 0.2 * regime2[:, 0] * regime2[:, 1],
+    ])
+    shifted = model.anomaly_scores(regime2, monitored2)
+    assert np.median(shifted) < np.median(fault_scores)

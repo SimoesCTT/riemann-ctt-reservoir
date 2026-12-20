@@ -360,3 +360,73 @@ class RidgeReadout:
 
     def predict(self, X):
         return self._predict(self.params_, X)
+
+
+class RegimeConditionedModel:
+    """Opt-in regime-conditioned residual model (v0.9.0).
+
+    One reservoir per regime channel (e.g. RPM, load/TPS), driven only
+    by that channel; a fixed-lambda (1e-3, Single-mode) ridge readout
+    per monitored channel predicts the monitored value expected under
+    the current regime. Residual = actual - regime-expected, so a
+    steady fault offset the regime does not explain stays in the
+    residual instead of being predicted away by the channel's own
+    history (the failure mode of unconditioned one-step residuals).
+
+    Evidence (SimoesCTT/riemann-car-diagnostics, EngineFaultDB,
+    healthy-only training): lean/low-voltage detection 0.00 -> 0.28,
+    rich mixture ties RMS at 0.48, isolation 0.267 -> 0.387, false
+    alarms 0.08 vs RMS 0.00. On SCANIA Component X fleet data no
+    method separated fault from healthy; ~40% fewer false alarms
+    than RMS. Opt-in only; default Single forecasting is unchanged.
+    """
+
+    def __init__(self, seed: int = 0, washout: int = 100, **reservoir_kw):
+        self.seed, self.washout = seed, washout
+        self.reservoir_kw = reservoir_kw
+
+    def fit(self, regime, monitored):
+        regime = np.asarray(regime, float)
+        monitored = np.asarray(monitored, float)
+        if regime.ndim == 1:
+            regime = regime[:, None]
+        if monitored.ndim == 1:
+            monitored = monitored[:, None]
+        assert len(regime) == len(monitored) > self.washout + 50
+        self.regime_dim, self.monitored_dim = regime.shape[1], monitored.shape[1]
+        self.regime_mean_ = regime.mean(0)
+        self.regime_std_ = regime.std(0)
+        self.regime_std_[self.regime_std_ == 0] = 1.0
+        feats = self._features(regime)
+        self.readout_ = RidgeReadout(lambdas=(1e-3,)).fit(
+            feats, monitored[self.washout:])
+        resid = monitored[self.washout:] - self.readout_.predict(feats)
+        self.residual_scale_ = np.maximum(
+            np.sqrt(np.mean(resid ** 2, axis=0)), 1e-9)
+        return self
+
+    def _features(self, regime):
+        z = (regime - self.regime_mean_) / self.regime_std_
+        self.reservoirs_ = [
+            CTTReservoir(1, seed=self.seed + k, **self.reservoir_kw)
+            for k in range(self.regime_dim)]
+        parts = [r.run(z[:, k:k + 1], washout=self.washout)
+                 for k, r in enumerate(self.reservoirs_)]
+        return np.concatenate(parts, axis=1)
+
+    def predict_expected(self, regime):
+        regime = np.asarray(regime, float)
+        if regime.ndim == 1:
+            regime = regime[:, None]
+        return self.readout_.predict(self._features(regime))
+
+    def residuals(self, regime, monitored):
+        monitored = np.asarray(monitored, float)
+        if monitored.ndim == 1:
+            monitored = monitored[:, None]
+        return monitored[self.washout:] - self.predict_expected(regime)
+
+    def anomaly_scores(self, regime, monitored):
+        """Per-step RMS of scale-normalised residuals (post-washout)."""
+        r = self.residuals(regime, monitored) / self.residual_scale_
+        return np.sqrt(np.mean(r ** 2, axis=1))

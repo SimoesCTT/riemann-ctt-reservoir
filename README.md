@@ -9,14 +9,15 @@
 A reservoir computer whose resonators are tuned to mathematics instead of
 randomness, coupled to a dissipative spectral fluid field.
 
-**Status: v0.8.1 2026-12-19 (real-data bearing validation:
+**Status: v0.9.0 2026-12-21 (opt-in regime-conditioned residuals;
+see below. v0.8.1 real-data bearing validation:
 NASA IMS run-to-failure lead 26-123 h on failed bearings, but
 a simple RMS threshold matches lead with fewer false episodes;
 Ensemble buys seed/drift stability, Single is seed-sensitive.
 CWRU load drift: Ensemble 0 false alerts, Single 6/12 runs.
 Temperature drift untested. See RESULTS_REAL_DATA.md.
 v0.8.0 synthetic edge demo; v0.7.0 AccuracyMode Single default,
-Ensemble opt-in ~4x compute. 17 tests.)**
+Ensemble opt-in ~4x compute. 18 Rust tests, 11 Python tests.)**
 
 ## Accuracy mode: single by default, ensemble opt-in
 
@@ -48,6 +49,28 @@ Lorenz 27.4%, NARMA 16.2%, memory 27.4%. Those are benchmark
 results, not a promise for every series. Keep `Single` unless a
 bad forecast costs more than the extra compute. Run
 `cargo run --release --example accuracy_mode` in `rust/`.
+
+## Regime-conditioned residuals v0.9.0 (opt-in)
+
+Unconditioned one-step residuals detect dynamical change, not steady
+offsets: a lean-mixture or low-voltage fault is *more* predictable
+than healthy operation, so it scores below healthy. v0.9.0 adds an
+opt-in `RegimeConditionedModel` (Rust and Python): one reservoir
+per regime channel (e.g. RPM, load/TPS) driven only by that
+channel, fixed-lambda ridge readouts predicting each monitored
+channel from regime alone. Residual = actual - regime-expected, so
+a steady offset the regime does not explain stays visible. Default
+Single forecasting is unchanged.
+
+Evidence (`SimoesCTT/riemann-car-diagnostics`, EngineFaultDB,
+healthy-only training, same splits/thresholds): lean and
+low-voltage detection 0.00 -> 0.28, rich mixture ties a plain RMS
+baseline at 0.48, isolation 0.267 -> 0.387, false alarms 0.08 vs
+RMS 0.00. On SCANIA Component X real fleet data no method
+(Riemann, RMS, per-vehicle baselines, Wasserstein) separated fault
+from healthy; Riemann's only edge was ~40% fewer false alarms than
+RMS. Conditioning fixes steady-offset blindness where regime
+channels are identified; it is not a proven diagnostic product.
 
 ## Edge predictive-maintenance demo v0.8.0 (synthetic)
 

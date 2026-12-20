@@ -738,6 +738,126 @@ impl AccuracyModel {
     }
 }
 
+// ---------- v0.9.0: opt-in regime-conditioned residuals ----------
+
+/// Regime-conditioned residual model (opt-in; default Single
+/// forecasting is unchanged).
+///
+/// One reservoir per regime channel (e.g. RPM, load/TPS), driven
+/// only by that channel; a fixed-lambda (1e-3, Single-mode) ridge
+/// readout per monitored channel predicts the value expected under
+/// the current regime. Residual = actual - regime-expected, so a
+/// steady fault offset the regime does not explain stays in the
+/// residual instead of being predicted away by the channel's own
+/// history (the failure mode of unconditioned one-step residuals).
+///
+/// Evidence (SimoesCTT/riemann-car-diagnostics, EngineFaultDB,
+/// healthy-only training): lean/low-voltage detection 0.00 -> 0.28,
+/// rich mixture ties RMS at 0.48, isolation 0.267 -> 0.387, false
+/// alarms 0.08 vs RMS 0.00. On SCANIA Component X fleet data no
+/// method separated fault from healthy; ~40% fewer false alarms
+/// than RMS. Not a diagnostic claim.
+pub struct RegimeConditionedModel {
+    reservoirs: Vec<Reservoir>,
+    readouts: Vec<RidgeReadout>,
+    regime_mean: Vec<f64>,
+    regime_std: Vec<f64>,
+    residual_scale: Vec<f64>,
+    pub regime_dim: usize,
+    pub monitored_dim: usize,
+}
+
+impl RegimeConditionedModel {
+    /// Fit on healthy data: `regime[t]` operating-point channels,
+    /// `monitored[t]` channels to predict from regime alone.
+    /// Regime inputs are standardised on the training segment.
+    pub fn fit(cfg: &Config, regime: &[Vec<f64>],
+               monitored: &[Vec<f64>], washout: usize) -> Self {
+        assert_eq!(regime.len(), monitored.len());
+        assert!(regime.len() > washout + 50, "need > washout+50 steps");
+        let regime_dim = regime[0].len();
+        let monitored_dim = monitored[0].len();
+        let n = regime.len() as f64;
+        let regime_mean: Vec<f64> = (0..regime_dim)
+            .map(|k| regime.iter().map(|r| r[k]).sum::<f64>() / n).collect();
+        let regime_std: Vec<f64> = (0..regime_dim).map(|k| {
+            let v = regime.iter()
+                .map(|r| (r[k] - regime_mean[k]).powi(2)).sum::<f64>() / n;
+            let s = v.sqrt(); if s == 0.0 { 1.0 } else { s }
+        }).collect();
+        let mut reservoirs: Vec<Reservoir> = (0..regime_dim).map(|k| {
+            let mut c = cfg.clone(); c.seed = cfg.seed + k as u64;
+            Reservoir::new(1, c)
+        }).collect();
+        let feats = Self::features(&mut reservoirs, &regime_mean,
+                                   &regime_std, regime, washout);
+        let readouts: Vec<RidgeReadout> = (0..monitored_dim).map(|j| {
+            let y: Vec<f64> = monitored[washout..].iter().map(|r| r[j]).collect();
+            RidgeReadout::fit_fixed(&feats, &y, SINGLE_READOUT_LAMBDA)
+        }).collect();
+        let residual_scale: Vec<f64> = (0..monitored_dim).map(|j| {
+            let mse = feats.iter().zip(&monitored[washout..])
+                .map(|(f, r)| (r[j] - readouts[j].predict_one(f)).powi(2))
+                .sum::<f64>() / feats.len() as f64;
+            mse.sqrt().max(1e-9)
+        }).collect();
+        Self { reservoirs, readouts, regime_mean, regime_std,
+               residual_scale, regime_dim, monitored_dim }
+    }
+
+    fn features(reservoirs: &mut [Reservoir], mean: &[f64],
+                std: &[f64], regime: &[Vec<f64>],
+                washout: usize) -> Vec<Vec<f64>> {
+        let per: Vec<Vec<Vec<f64>>> = reservoirs.iter_mut().enumerate()
+            .map(|(k, r)| {
+                let col: Vec<Vec<f64>> = regime.iter()
+                    .map(|row| vec![(row[k] - mean[k]) / std[k]]).collect();
+                r.run(&col, washout)
+            }).collect();
+        (0..per[0].len()).map(|t|
+            per.iter().flat_map(|p| p[t].iter().cloned()).collect()
+        ).collect()
+    }
+
+    pub fn reset(&mut self) {
+        for r in self.reservoirs.iter_mut() { r.reset(); }
+    }
+
+    /// Expected monitored values for a regime series (post-washout).
+    pub fn predict_expected(&mut self, regime: &[Vec<f64>],
+                            washout: usize) -> Vec<Vec<f64>> {
+        let feats = Self::features(&mut self.reservoirs,
+            &self.regime_mean.clone(), &self.regime_std.clone(),
+            regime, washout);
+        feats.iter().map(|f|
+            self.readouts.iter().map(|r| r.predict_one(f)).collect()
+        ).collect()
+    }
+
+    /// Actual minus regime-expected, post-washout.
+    pub fn residuals(&mut self, regime: &[Vec<f64>],
+                     monitored: &[Vec<f64>],
+                     washout: usize) -> Vec<Vec<f64>> {
+        let expected = self.predict_expected(regime, washout);
+        expected.iter().zip(&monitored[washout..])
+            .map(|(e, a)| a.iter().zip(e).map(|(x, y)| x - y).collect())
+            .collect()
+    }
+
+    /// Per-step RMS of scale-normalised residuals, post-washout.
+    pub fn anomaly_scores(&mut self, regime: &[Vec<f64>],
+                          monitored: &[Vec<f64>],
+                          washout: usize) -> Vec<f64> {
+        self.residuals(regime, monitored, washout).iter().map(|r| {
+            (r.iter().zip(&self.residual_scale)
+                .map(|(x, s)| (x / s).powi(2)).sum::<f64>()
+                / r.len() as f64).sqrt()
+        }).collect()
+    }
+
+    pub fn residual_scale(&self) -> &[f64] { &self.residual_scale }
+}
+
 // ---------- v0.2.0 additions: tasks, ESN baseline, audio front-end, classifier ----------
 
 /// NARMA-10 series (same recurrence/protocol as Python reference).

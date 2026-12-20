@@ -358,3 +358,45 @@ fn accuracy_mode_ensemble_is_opt_in_and_matches_v06() {
     assert_eq!(pred, direct_pred);
     assert!(pred.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn regime_conditioned_steady_offset() {
+    // Synthetic: monitored channels are a fixed function of regime
+    // (RPM/load-like) plus tiny deterministic noise. A steady fault
+    // offset must appear in conditioned residuals; a regime shift
+    // with the same healthy relation must stay quieter.
+    let series = |n: usize, scale: f64, offset: [f64; 2]| {
+        let regime: Vec<Vec<f64>> = (0..n).map(|t| vec![
+            scale * (t as f64 / 37.0).sin(),
+            scale * (t as f64 / 53.0).cos(),
+        ]).collect();
+        let monitored: Vec<Vec<f64>> = regime.iter().enumerate().map(|(t, r)| vec![
+            0.8 * r[0] + 0.3 * r[1] * r[1] + offset[0]
+                + 0.01 * (t as f64 * 1.7).sin(),
+            -0.5 * r[1] + 0.2 * r[0] * r[1] + offset[1]
+                + 0.01 * (t as f64 * 2.3).cos(),
+        ]).collect();
+        (regime, monitored)
+    };
+    let (regime, monitored) = series(1000, 1.0, [0.0, 0.0]);
+    let mut model = RegimeConditionedModel::fit(
+        &Config::default(), &regime, &monitored, 100);
+    assert_eq!(model.regime_dim, 2);
+    assert_eq!(model.monitored_dim, 2);
+
+    let median = |mut v: Vec<f64>| { v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v[v.len() / 2] };
+    let (r_h, m_h) = series(600, 1.0, [0.0, 0.0]);
+    let healthy = median(model.anomaly_scores(&r_h, &m_h, 100));
+    let (r_f, m_f) = series(600, 1.0, [0.6, -0.4]);
+    let fault = median(model.anomaly_scores(&r_f, &m_f, 100));
+    assert!(fault > 5.0 * healthy, "fault {fault} vs healthy {healthy}");
+
+    let resid = model.residuals(&r_f, &m_f, 100);
+    let med0 = median(resid.iter().map(|r| r[0]).collect());
+    assert!((med0 - 0.6).abs() < 0.15, "residual median {med0}");
+
+    let (r_s, m_s) = series(600, 1.4, [0.0, 0.0]);
+    let shifted = median(model.anomaly_scores(&r_s, &m_s, 100));
+    assert!(shifted < fault, "shifted {shifted} vs fault {fault}");
+}
